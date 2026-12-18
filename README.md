@@ -57,6 +57,12 @@ commands, `src/web/` the page, `src/docs/` the VitePress docs.
 Related project: [ra3vld/e1000-pro-linux](https://github.com/ra3vld/e1000-pro-linux) (Python and
 libusb, same printer, same freeze).
 
+## Disclaimer
+
+This project is experimental and unofficial. It is provided as is, without warranty. Use it at your
+own risk: the author takes no responsibility for any damage to hardware (printer, tape, USB
+devices, computer) or software, or for any other loss caused by using it.
+
 ## License
 
 [GPL-3.0-only](LICENSE).
