@@ -25,6 +25,9 @@ import {
   shellQuote,
   stackLines,
   SYSTEM_FONTS,
+  pickFont,
+  cssFont,
+  type FontCss,
 } from "./e1000-job.ts";
 import { findPort, type ListedPort } from "./find-port.ts";
 
@@ -102,17 +105,14 @@ test("stackLines centres each line and adds the gap", () => {
   assert.equal(stackLines([a], 3), a);
 });
 
-const arialBold = SYSTEM_FONTS["arial-bold"];
+const hasFamily = async ([, family]: FontCss) =>
+  (await import("@napi-rs/canvas")).GlobalFonts.has(family);
+const arialBold = SYSTEM_FONTS["arial-bold"]![0]!;
 test("ABC arial-bold zoom 6 via @napi-rs/canvas", async (t) => {
-  if (!arialBold?.file || !arialBold.family || !existsSync(arialBold.file))
-    return t.skip("Arial Bold font file not found (not macOS)");
-  const { createCanvas, GlobalFonts } = await import("@napi-rs/canvas");
-  GlobalFonts.registerFromPath(arialBold.file, arialBold.family);
-  const bmp = renderCanvasText(
-    "ABC",
-    (px) => `${arialBold.weight ?? "normal"} ${px}px "${arialBold.family}"`,
-    GLYPH_H * 6,
-    (w, h) => createCanvas(w, h).getContext("2d")
+  if (!(await hasFamily(arialBold))) return t.skip("Arial not installed");
+  const { createCanvas } = await import("@napi-rs/canvas");
+  const bmp = renderCanvasText("ABC", cssFont(arialBold), GLYPH_H * 6, (w, h) =>
+    createCanvas(w, h).getContext("2d")
   );
   const { job, raster, padLeft } = buildJob(bmp, false);
   assert.equal(`${raster.widthPx}x${raster.heightPx}`, "96x153");
@@ -121,16 +121,11 @@ test("ABC arial-bold zoom 6 via @napi-rs/canvas", async (t) => {
 });
 
 test("long TrueType text is not cut at 1024 rows (old 4096 px canvas)", async (t) => {
-  if (!arialBold?.file || !arialBold.family || !existsSync(arialBold.file))
-    return t.skip("Arial Bold font file not found (not macOS)");
-  const { createCanvas, GlobalFonts } = await import("@napi-rs/canvas");
-  GlobalFonts.registerFromPath(arialBold.file, arialBold.family);
+  if (!(await hasFamily(arialBold))) return t.skip("Arial not installed");
+  const { createCanvas } = await import("@napi-rs/canvas");
   const render = (s: string) =>
-    renderCanvasText(
-      s,
-      (px) => `${arialBold.weight ?? "normal"} ${px}px "${arialBold.family}"`,
-      GLYPH_H * 6,
-      (w, h) => createCanvas(w, h).getContext("2d")
+    renderCanvasText(s, cssFont(arialBold), GLYPH_H * 6, (w, h) =>
+      createCanvas(w, h).getContext("2d")
     );
   const one = render("1 2 3 4 5 6 7 8 9 10 11 12").widthPx;
   const three = render("1 2 3 4 5 6 7 8 9 10 11 12 ".repeat(3).trim()).widthPx;
@@ -200,22 +195,19 @@ test("batchPayload repeats each label with its tail", () => {
 test("XL (8 mm) TrueType text fits the 64 printable dots, descenders included", async (t) => {
   const { createCanvas, GlobalFonts } = await import("@napi-rs/canvas");
   let tested = 0;
-  for (const f of Object.values(SYSTEM_FONTS)) {
-    if (!f.file || !f.family || !existsSync(f.file)) continue;
+  for (const key of Object.keys(SYSTEM_FONTS)) {
+    const c = pickFont(key, ([, family]) => GlobalFonts.has(family));
+    if (!c) continue;
     tested++;
-    GlobalFonts.registerFromPath(f.file, f.family);
     for (const s of ["ABC", "ESP32-S31", "Qg"]) {
-      const bmp = renderCanvasText(
-        s,
-        (px) => `${f.weight ?? "normal"} ${px}px "${f.family}"`,
-        GLYPH_H * 8,
-        (w, h) => createCanvas(w, h).getContext("2d")
+      const bmp = renderCanvasText(s, cssFont(c), GLYPH_H * 8, (w, h) =>
+        createCanvas(w, h).getContext("2d")
       );
-      assert.ok(bmp.heightPx <= 64, `${f.family} "${s}": ${bmp.heightPx} rows`);
+      assert.ok(bmp.heightPx <= 64, `${key} "${s}": ${bmp.heightPx} rows`);
       buildJob(bmp, false); // throws above 64 dots
     }
   }
-  if (!tested) t.skip("no system font files (not macOS)");
+  if (!tested) t.skip("no system fonts installed");
 });
 
 test("parseCsv: comma, semicolon and tab delimiters are detected", () => {

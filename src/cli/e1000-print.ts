@@ -36,6 +36,8 @@ import {
   renderCanvasText,
   STATUS_QUERY,
   SYSTEM_FONTS,
+  pickFont,
+  cssFont,
   type Label,
   type Settings,
 } from "../e1000-job.ts";
@@ -86,18 +88,16 @@ async function loadFont(): Promise<((px: number) => string) | undefined> {
     return (px) => `normal ${px}px "${S["font-family"]}"`;
   }
   if (S.font === "builtin") return undefined;
-  const spec = SYSTEM_FONTS[S.font];
-  if (!spec)
+  if (!SYSTEM_FONTS[S.font])
     throw new Error(
-      `unknown font "${S.font}"; available: builtin, ${Object.keys(SYSTEM_FONTS)
-        .filter((k) => SYSTEM_FONTS[k]?.file)
-        .join(", ")}`
+      `unknown font "${S.font}"; available: builtin, ${Object.keys(SYSTEM_FONTS).join(", ")}`
     );
-  if (!spec.file || !spec.family) throw new Error(`font "${S.font}" is browser-only`);
-  if (!existsSync(spec.file))
-    throw new Error(`font "${S.font}" needs ${spec.file} (macOS); use --font-file PATH`);
-  GlobalFonts.registerFromPath(spec.file, spec.family);
-  return (px) => `${spec.weight ?? "normal"} ${px}px "${spec.family}"`;
+  const c = pickFont(S.font, ([, family]) => GlobalFonts.has(family));
+  if (!c)
+    throw new Error(
+      `font "${S.font}" needs one of: ${SYSTEM_FONTS[S.font]!.map(([, f]) => f).join(", ")}; use --font-file PATH`
+    );
+  return cssFont(c);
 }
 
 let built: Label[];

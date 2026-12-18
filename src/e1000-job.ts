@@ -22,101 +22,66 @@ export const GLYPH_H = 8; // 1 mm per zoom step at 8 dots/mm
 
 export const STATUS_QUERY = new Uint8Array([0x1f, 0x11, 0x07]);
 
-export interface FontSpec {
-  web: [prefix: string, family: string]; // CSS font before the size, e.g. ["bold condensed", "DejaVu Sans"]
-  // CLI only (macOS font file); omitted = browser-only font
-  family?: string; // name registered in @napi-rs/canvas
-  file?: string;
-  weight?: string; // CSS weight used with `family`
-}
+/** CSS font before the size, e.g. ["bold condensed", "Bahnschrift"]. */
+export type FontCss = [prefix: string, family: string];
 
-export const SYSTEM_FONTS: Record<string, FontSpec> = {
-  arial: {
-    family: "Arial",
-    file: "/System/Library/Fonts/Supplemental/Arial.ttf",
-    weight: "normal",
-    web: ["normal", "Arial"],
-  },
-  "arial-bold": {
-    family: "Arial Bold",
-    file: "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
-    weight: "normal",
-    web: ["bold", "Arial"],
-  },
-  helvetica: {
-    family: "Helvetica",
-    file: "/System/Library/Fonts/Helvetica.ttc",
-    weight: "bold",
-    web: ["bold", "Helvetica"],
-  },
-  futura: {
-    family: "Futura",
-    file: "/System/Library/Fonts/Supplemental/Futura.ttc",
-    weight: "normal",
-    web: ["normal", "Futura"],
-  },
-  verdana: {
-    family: "Verdana",
-    file: "/System/Library/Fonts/Supplemental/Verdana.ttf",
-    weight: "bold",
-    web: ["bold", "Verdana"],
-  },
-  menlo: {
-    family: "Menlo",
-    file: "/System/Library/Fonts/Menlo.ttc",
-    weight: "bold",
-    web: ["bold", "Menlo"],
-  },
-  // narrow fonts: most characters per mm
-  "din-condensed": {
-    family: "DIN Condensed Bold",
-    file: "/System/Library/Fonts/Supplemental/DIN Condensed Bold.ttf",
-    weight: "normal",
-    web: ["bold", "DIN Condensed"],
-  },
-  impact: {
-    family: "Impact",
-    file: "/System/Library/Fonts/Supplemental/Impact.ttf",
-    weight: "normal",
-    web: ["normal", "Impact"],
-  },
-  fnarrow: {
-    family: "Avenir Next Condensed",
-    file: "/System/Library/Fonts/Avenir Next Condensed.ttc",
-    weight: "normal",
-    web: ["normal", "Avenir Next Condensed"],
-  },
-  narrow: {
-    family: "Arial Narrow",
-    file: "/System/Library/Fonts/Supplemental/Arial Narrow.ttf",
-    weight: "normal",
-    web: ["normal", "Arial Narrow"],
-  },
-  "narrow-bold": {
-    family: "Arial Narrow Bold",
-    file: "/System/Library/Fonts/Supplemental/Arial Narrow Bold.ttf",
-    weight: "normal",
-    web: ["bold", "Arial Narrow"],
-  },
-  tahoma: {
-    family: "Tahoma",
-    file: "/System/Library/Fonts/Supplemental/Tahoma.ttf",
-    weight: "normal",
-    web: ["normal", "Tahoma"],
-  },
-  trebuchet: {
-    family: "Trebuchet MS",
-    file: "/System/Library/Fonts/Supplemental/Trebuchet MS.ttf",
-    weight: "normal",
-    web: ["normal", "Trebuchet MS"],
-  },
-  // browser-only (Windows/Linux); CSS names unverified on those systems, the page hides missing ones
-  "segoe-ui": { web: ["normal", "Segoe UI"] },
-  "bahnschrift-condensed": { web: ["normal condensed", "Bahnschrift"] },
-  "dejavu-condensed": { web: ["bold condensed", "DejaVu Sans"] },
-  "liberation-narrow": { web: ["bold condensed", "Liberation Sans Narrow"] },
-  "noto-sans": { web: ["bold", "Noto Sans"] },
+// Installed fonts, found by family name (browser and @napi-rs/canvas), so no file paths. Each key
+// lists candidates in order: the macOS font, then the closest font that ships with Windows (some
+// Windows fonts, e.g. Arial Narrow and Century Gothic, come only with Microsoft Office).
+export const SYSTEM_FONTS: Record<string, FontCss[]> = {
+  arial: [["normal", "Arial"]],
+  "arial-bold": [["bold", "Arial"]],
+  helvetica: [
+    ["bold", "Helvetica"],
+    ["bold", "Arial"],
+  ],
+  futura: [
+    ["normal", "Futura"],
+    ["normal", "Century Gothic"],
+    ["normal", "Segoe UI"],
+  ],
+  verdana: [["bold", "Verdana"]],
+  menlo: [
+    ["bold", "Menlo"],
+    ["bold", "Consolas"],
+  ],
+  // narrow fonts: most characters per mm; Bahnschrift is a DIN 1451 design
+  "din-condensed": [
+    ["bold", "DIN Condensed"],
+    ["bold condensed", "Bahnschrift"],
+  ],
+  impact: [["normal", "Impact"]],
+  fnarrow: [
+    ["normal", "Avenir Next Condensed"],
+    ["normal", "Arial Narrow"],
+    ["normal condensed", "Bahnschrift"],
+  ],
+  narrow: [
+    ["normal", "Arial Narrow"],
+    ["normal condensed", "Bahnschrift"],
+  ],
+  "narrow-bold": [
+    ["bold", "Arial Narrow"],
+    ["bold condensed", "Bahnschrift"],
+  ],
+  tahoma: [["normal", "Tahoma"]],
+  trebuchet: [["normal", "Trebuchet MS"]],
+  // Windows/Linux fonts; names unverified on those systems, missing ones are hidden or refused
+  "segoe-ui": [["normal", "Segoe UI"]],
+  "bahnschrift-condensed": [["normal condensed", "Bahnschrift"]],
+  "dejavu-condensed": [["bold condensed", "DejaVu Sans"]],
+  "liberation-narrow": [["bold condensed", "Liberation Sans Narrow"]],
+  "noto-sans": [["bold", "Noto Sans"]],
 };
+
+/** First installed candidate of a SYSTEM_FONTS key, or undefined. */
+export const pickFont = (key: string, has: (c: FontCss) => boolean) => SYSTEM_FONTS[key]?.find(has);
+
+/** CSS font for a pixel size, e.g. `bold 100px "Arial"`. */
+export const cssFont =
+  ([prefix, family]: FontCss) =>
+  (px: number) =>
+    `${prefix} ${px}px "${family}"`;
 
 /** Subset of CanvasRenderingContext2D shared by the DOM and @napi-rs/canvas. */
 export interface Ctx2D {

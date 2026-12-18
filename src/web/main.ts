@@ -23,6 +23,8 @@ import {
   stackLines,
   STATUS_QUERY,
   SYSTEM_FONTS,
+  pickFont,
+  cssFont,
   type Job,
   type Settings,
 } from "../e1000-job.ts";
@@ -571,7 +573,7 @@ csvDialog.addEventListener("close", () => {
 // ── CLI command panel, share link, banner ────────────────────────────────
 const cmdEl = $<HTMLTextAreaElement>("cliCmd");
 const noteEl = $("cliNote");
-const cliFont = (key: string) => key === "builtin" || !!SYSTEM_FONTS[key]?.file;
+const cliFont = (key: string) => key === "builtin" || key in SYSTEM_FONTS;
 
 // What the queue and the editor would print, as CLI commands: rows with the same settings share
 // one command, a stacked label or a different setting starts the next one (one run each).
@@ -852,20 +854,10 @@ textEl.addEventListener("input", updateSamples);
 void document.fonts.ready.then(() => {
   showFonts([
     { key: "builtin", name: "builtin" },
-    ...Object.entries(SYSTEM_FONTS)
-      .filter(([, spec]) => hasFont(spec.web))
-      .map(
-        ([
-          key,
-          {
-            web: [prefix, family],
-          },
-        ]): FontEntry => ({
-          key,
-          name: key,
-          css: (px) => `${prefix} ${px}px "${family}"`,
-        })
-      ),
+    ...Object.keys(SYSTEM_FONTS).flatMap((key): FontEntry[] => {
+      const c = pickFont(key, hasFont);
+      return c ? [{ key, name: key, css: cssFont(c) }] : [];
+    }),
   ]);
   void rebuild();
 });

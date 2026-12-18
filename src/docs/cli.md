@@ -75,10 +75,12 @@ If the text does not fit into 64 dots the command stops with an error and sugges
 <details>
 <summary><b>Fonts</b></summary>
 
-`--font KEY` (macOS font files): `arial`, `arial-bold`, `helvetica`, `futura`, `verdana`, `menlo`,
+`--font KEY` (installed fonts, found by name): `arial`, `arial-bold`, `helvetica`, `futura`, `verdana`, `menlo`,
 `din-condensed`, `impact`, `fnarrow`, `narrow`, `narrow-bold`, `tahoma`, `trebuchet`. The narrowest
-is `din-condensed` (about 30 % more characters per mm than Arial). On other systems use
-`--font-file PATH` or `--font-family NAME`.
+is `din-condensed` (about 30 % more characters per mm than Arial). Fonts missing on Windows fall
+back to the closest Windows font: `helvetica` to Arial, `futura` to Century Gothic or Segoe UI,
+`menlo` to Consolas, `din-condensed` and the narrow fonts to Arial Narrow (Office) or Bahnschrift
+Condensed. Any other font: `--font-file PATH` or `--font-family NAME`.
 
 `--font-family NAME` alone needs an installed font and uses its regular weight. With TrueType fonts
 all texts of one run share one font size, so a short text is not scaled up to a longer one's height.
