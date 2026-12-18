@@ -1,5 +1,11 @@
 import { defineConfig } from "vitepress";
 
+// Analytics beacon (github.com/lukasMega/deno-kv-analytics): cookieless, set by CI variables, unset (local, forks) omits it.
+const collector = process.env.COLLECTOR_ORIGIN?.trim().replace(/\/+$/, "");
+const collectorOrigin =
+  collector && (/^https?:\/\//.test(collector) ? collector : `https://${collector}`);
+const siteId = process.env.COLLECTOR_SITE_ID || "e1000-pro-label-printer";
+
 export default defineConfig({
   title: "E1000 PRO label printer",
   description:
@@ -8,6 +14,14 @@ export default defineConfig({
   // The default light/dark button is replaced by theme/ThemeSwitch.ts (system / light / dark).
   appearance: false,
   head: [
+    ...(collectorOrigin
+      ? [
+          ["script", { src: `${collectorOrigin}/s.js`, defer: "", "data-site": siteId }] as [
+            string,
+            Record<string, string>,
+          ],
+        ]
+      : []),
     [
       "script",
       {},

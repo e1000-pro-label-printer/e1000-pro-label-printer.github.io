@@ -13,5 +13,12 @@ await build({
   format: "esm",
   target: "esnext",
 });
+const collector = process.env.COLLECTOR_ORIGIN?.trim().replace(/\/+$/, "");
+const origin = collector && (/^https?:\/\//.test(collector) ? collector : `https://${collector}`);
+const siteId = process.env.COLLECTOR_SITE_ID || "e1000-pro-label-printer";
+const beacon = origin ? `<script defer src="${origin}/s.js" data-site="${siteId}"></script>` : "";
 const html = await readFile("web/index.html", "utf8");
-await writeFile(`${out}/index.html`, html.replace('src="./main.ts"', 'src="./main.js"'));
+await writeFile(
+  `${out}/index.html`,
+  html.replace('src="./main.ts"', 'src="./main.js"').replace("</head>", `${beacon}</head>`)
+);

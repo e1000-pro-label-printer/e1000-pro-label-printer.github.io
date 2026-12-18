@@ -3,6 +3,8 @@
 Print text labels on the E1000 PRO handheld label printer (12 mm tape, USB serial) from a browser or
 the command line.
 
+[![views](https://tst.lukasmega.deno.net/badge?site=e1000-pro-label-printer&total=1&label=docs%20views%2030d%20%2B%20all)](https://lukasmega.github.io/deno-kv-analytics/badge)
+
 **[Web UI](https://e1000-pro-label-printer.github.io/demo/)** (Chrome or Edge on a desktop, uses Web
 Serial) · **[Docs](https://e1000-pro-label-printer.github.io/)**
 
@@ -62,6 +64,10 @@ libusb, same printer, same freeze).
 This project is experimental and unofficial. It is provided as is, without warranty. Use it at your
 own risk: the author takes no responsibility for any damage to hardware (printer, tape, USB
 devices, computer) or software, or for any other loss caused by using it.
+
+The docs and the web UI count page views with a cookieless, self-hosted
+[deno-kv-analytics](https://github.com/lukasMega/deno-kv-analytics) beacon (daily aggregate counts, no cookies, no
+IP address stored).
 
 ## License
 
