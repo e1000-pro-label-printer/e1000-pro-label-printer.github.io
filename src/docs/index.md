@@ -5,8 +5,8 @@ hero:
   text: Print labels from a browser or the command line
   tagline: Web Serial demo, CLI and the protocol notes for the 12 mm E1000 PRO handheld printer.
   image:
-    src: /printer.svg
-    alt: E1000 PRO label printer
+    src: /social-preview.png
+    alt: "E1000 PRO label printer: Web Serial, CLI and protocol notes"
   actions:
     - theme: brand
       text: Open the demo
@@ -30,3 +30,10 @@ own risk: the author takes no responsibility for any damage to hardware or softw
 :::
 
 ![Web UI preview](/preview.png)
+
+<style>
+/* hero image is the wide 1280x640 banner (docs/social-preview), not a square logo */
+.VPHero .image-container { width: min(560px, 90vw); height: auto; transform: none; }
+.VPHero .image-src { position: static; transform: none; max-width: 100%; max-height: none; border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35); }
+@media (max-width: 959px) { .VPHero .image { margin: 0 0 32px; } }
+</style>
