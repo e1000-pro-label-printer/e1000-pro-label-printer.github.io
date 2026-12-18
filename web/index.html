@@ -4,6 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>E1000 PRO — label printing</title>
+    <link rel="icon" href="data:," />
     <style>
       :root {
         color-scheme: light dark;
@@ -291,6 +292,51 @@
         gap: 1rem;
         align-content: start;
       }
+      #banner {
+        margin: 0;
+        padding: 0.5rem 0.75rem;
+        border: 1px solid var(--line);
+        border-radius: 0.5rem;
+        font-size: 0.85rem;
+        display: flex;
+        gap: 0.75rem;
+        align-items: start;
+      }
+      #banner[hidden] {
+        display: none;
+      }
+      #banner span {
+        flex: 1;
+      }
+      #banner button {
+        padding: 0 0.4rem;
+      }
+      #cli {
+        display: grid;
+        gap: 0.5rem;
+        border-top: 1px solid var(--line);
+        padding-top: 0.5rem;
+      }
+      #cliCmd {
+        width: 100%;
+        box-sizing: border-box;
+        font:
+          0.85rem ui-monospace,
+          monospace;
+        resize: vertical;
+      }
+      #cliNote {
+        margin: 0;
+        font-size: 0.85rem;
+        color: light-dark(#8a5a00, #ffc46b);
+        white-space: pre-line;
+      }
+      #cliNote:empty {
+        display: none;
+      }
+      #cli small {
+        opacity: 0.75;
+      }
       #text {
         width: 100%;
         box-sizing: border-box;
@@ -521,6 +567,19 @@
     </figure>
 
     <main id="controls">
+      <aside id="banner" hidden>
+        <span>
+          Printing needs Web Serial: Chrome or Edge on a desktop. The printer freezes after a batch
+          and needs a power-cycle, see
+          <a
+            href="https://github.com/lukasMega/e1000-pro-label-printer/blob/main/docs/freeze-research.md"
+            target="_blank"
+            rel="noreferrer"
+            >freeze research</a
+          >.
+        </span>
+        <button id="bannerClose" type="button" aria-label="Close this notice">×</button>
+      </aside>
       <p id="unsupported" hidden>
         Web Serial needs Chrome/Edge on <code>localhost</code> or HTTPS.
       </p>
@@ -557,6 +616,34 @@ ABC</textarea
           <label>Copies <input id="copies" type="number" min="1" max="50" value="1" /></label>
         </div>
       </div>
+
+      <section id="cli">
+        <div class="row">
+          <strong>CLI command</strong>
+          <button id="cliCopy" type="button">Copy</button>
+          <button id="copyLink" type="button" title="Link that opens this page with these settings">
+            Copy link
+          </button>
+        </div>
+        <textarea
+          id="cliCmd"
+          rows="3"
+          readonly
+          spellcheck="false"
+          aria-label="CLI command"
+        ></textarea>
+        <p id="cliNote"></p>
+        <small>
+          Run inside a clone of
+          <a
+            href="https://github.com/lukasMega/e1000-pro-label-printer"
+            target="_blank"
+            rel="noreferrer"
+            >github.com/lukasMega/e1000-pro-label-printer</a
+          >
+          after <code>npm install</code>.
+        </small>
+      </section>
 
       <details>
         <summary>Advanced</summary>

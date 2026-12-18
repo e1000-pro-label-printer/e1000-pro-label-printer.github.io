@@ -6,8 +6,10 @@ import {
   batchPayload,
   buildJob,
   buildTestJob,
+  defaultSettings,
   describeReply,
   GLYPH_H,
+  hashToSettings,
   hex,
   parseCsv,
   parseHex,
@@ -15,10 +17,14 @@ import {
   TAPE_SHIFT,
   renderBuiltin,
   renderCanvasText,
+  settingsToCommand,
+  settingsToHash,
+  settingsToArgs,
   stackLines,
   STATUS_QUERY,
   SYSTEM_FONTS,
   type Job,
+  type Settings,
 } from "../src/e1000-job.ts";
 
 // Minimal Web Serial typings (not in TypeScript's DOM lib).
@@ -74,12 +80,14 @@ let port: WebSerialPort | undefined;
 let current: Job | undefined; // first label, shown in the preview
 let batch: Job[] = []; // all labels from the editor
 let texts: string[] = []; // text of each label in `batch`
+let editorSet: Settings | undefined; // CLI settings of `batch`, set together with it
 
 // ── queue: labels kept for the next print, saved in localStorage ──────────
 interface Queued extends Job {
   text: string;
   desc: string; // "font · size · direction", shown in the queue table
   printedAt?: number; // epoch ms; set = already sent, skipped by Print until Reprint
+  cmd?: Settings; // CLI settings that produce this label; missing in rows saved by older versions
 }
 interface StoredQueued {
   text: string;
@@ -88,6 +96,7 @@ interface StoredQueued {
   padLeft: number;
   w: number;
   h: number;
+  cmdHash?: string; // cmd as a share-link hash
   job: string; // base64 job bytes; the raster is job.subarray(12), older versions also stored it as `data`
 }
 const QUEUE_KEY = "e1000-queue";
@@ -98,6 +107,13 @@ const b64 = (u: Uint8Array) => {
   return btoa(s);
 };
 const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const restoreCmd = (hash?: string) => {
+  try {
+    return hash === undefined ? undefined : hashToSettings(hash).settings;
+  } catch {
+    return undefined; // a bad row only loses its CLI command
+  }
+};
 let queue: Queued[] = [];
 try {
   queue = (JSON.parse(localStorage.getItem(QUEUE_KEY) ?? "[]") as StoredQueued[]).map((q) => {
@@ -106,6 +122,7 @@ try {
       text: q.text,
       desc: q.desc ?? "",
       printedAt: q.printedAt,
+      cmd: restoreCmd(q.cmdHash),
       padLeft: q.padLeft,
       job,
       raster: { widthPx: q.w, heightPx: q.h, data: job.subarray(12) }, // 12-byte header, see toJob
@@ -137,6 +154,24 @@ for (const id of SETTING_IDS) {
 }
 // Wanted font survives a missing local font: it gets selected again after "Load all browser fonts".
 let wantFont = typeof saved.font === "string" ? saved.font : "builtin";
+// A share link (#text=ABC&zoom=4) overrides the saved settings; then the URL is cleaned up.
+if (location.hash.length > 1) {
+  try {
+    const { settings: s, ui } = hashToSettings(location.hash);
+    textEl.value = s.texts.join("\n");
+    zoomEl.value = String(s.zoom);
+    crossEl.checked = s.cross;
+    document.querySelector<HTMLInputElement>('input[name="dir"]:not(#cross)')!.checked = !s.cross;
+    padEl.value = s.padleft === undefined ? "" : String(s.padleft);
+    perLineEl.checked = !s.stack;
+    mirrorEl.checked = !!ui.mirror;
+    rotateEl.checked = !!ui.rotate;
+    wantFont = s.font;
+  } catch (e) {
+    console.warn(`ignoring the settings in the link: ${(e as Error).message}`);
+  }
+  history.replaceState(null, "", location.pathname + location.search);
+}
 document.addEventListener("input", () => {
   const s: Record<string, string | boolean> = { font: wantFont };
   for (const id of SETTING_IDS) {
@@ -306,6 +341,7 @@ function saveQueue() {
       text: q.text,
       desc: q.desc,
       printedAt: q.printedAt,
+      cmdHash: q.cmd && settingsToHash(q.cmd),
       padLeft: q.padLeft,
       w: q.raster.widthPx,
       h: q.raster.heightPx,
@@ -401,7 +437,8 @@ function showQueue() {
 btn.add.onclick = () => {
   if (!current) return;
   const desc = describeSettings();
-  queue.push(...batch.map((j, i) => ({ ...j, text: texts[i] ?? "", desc })));
+  const cmds = editorSet ? rowCmds(editorSet) : [];
+  queue.push(...batch.map((j, i) => ({ ...j, text: texts[i] ?? "", desc, cmd: cmds[i] })));
   saveQueue();
   showQueue();
   textEl.value = "";
@@ -448,7 +485,12 @@ async function importLabels(name: string, items: [number, string][]) {
     const desc = describeSettings();
     for (const [row, text] of items) {
       try {
-        queue.push({ ...buildJob(render(text), crossEl.checked, pad), text, desc });
+        queue.push({
+          ...buildJob(render(text), crossEl.checked, pad),
+          text,
+          desc,
+          cmd: uiSettings([text]),
+        });
       } catch (e) {
         skipped++;
         log(`${name}: row ${row} skipped: ${(e as Error).message}`, true);
@@ -528,6 +570,78 @@ csvDialog.addEventListener("close", () => {
   if (csvDialog.returnValue === "import") void importLabels(csvName, csvSelection().items);
 });
 
+// ── CLI command panel, share link, banner ────────────────────────────────
+const cmdEl = $<HTMLTextAreaElement>("cliCmd");
+const noteEl = $("cliNote");
+const cliFont = (key: string) => key === "builtin" || !!SYSTEM_FONTS[key]?.file;
+
+// What the queue and the editor would print, as CLI commands: rows with the same settings share
+// one command, a stacked label or a different setting starts the next one (one run each).
+function updateCli() {
+  if (!fonts.length) return; // font list not built yet
+  const notes: string[] = [];
+  const groups: Settings[] = [];
+  const add = (s: Settings) => {
+    const last = groups.at(-1);
+    const same = (a: Settings, b: Settings) =>
+      settingsToArgs({ ...a, texts: [] }).join("\0") ===
+      settingsToArgs({ ...b, texts: [] }).join("\0");
+    if (last && !last.stack && !s.stack && same(last, s)) last.texts = [...last.texts, ...s.texts];
+    else groups.push({ ...s, texts: [...s.texts] });
+  };
+  if (!testEl.checked) {
+    let old = 0;
+    for (const q of pending()) q.cmd ? add(q.cmd) : old++;
+    if (old)
+      notes.push(`${old} queued label(s) were saved by an older version and have no CLI command.`);
+  }
+  if (editorSet) for (const r of testEl.checked ? [editorSet] : rowCmds(editorSet)) add(r);
+  let tail = tailEl.value.trim();
+  try {
+    parseHex(tail);
+  } catch (e) {
+    notes.push(`tail: ${(e as Error).message}`);
+    tail = "";
+  }
+  const lines = groups.flatMap((g) => {
+    if (!cliFont(g.font)) {
+      notes.push(`Font "${g.font.replace(/^local:/, "")}" is browser-only; use --font-file PATH.`);
+      return [];
+    }
+    return [
+      settingsToCommand({
+        ...g,
+        copies: copyCount(),
+        tail,
+        listen: Math.max(0, Number(listenEl.value) || 0),
+      }),
+    ];
+  });
+  cmdEl.value = lines.join("\n");
+  cmdEl.rows = Math.min(8, Math.max(2, lines.length));
+  noteEl.textContent = [...new Set(notes)].join("\n") || errorEl.textContent;
+  $<HTMLButtonElement>("cliCopy").disabled = !lines.length;
+}
+
+const copy = (what: string, text: string) =>
+  navigator.clipboard.writeText(text).then(
+    () => log(`${what} copied`),
+    (e: Error) => log(`copying failed: ${e.message}`)
+  );
+$("cliCopy").onclick = () => void copy("command", cmdEl.value);
+$("copyLink").onclick = () => {
+  const s = { ...uiSettings(editorLines()), stack: !perLineEl.checked }; // raw checkbox, not the CLI-normalised one
+  const hash = settingsToHash(s, { mirror: mirrorEl.checked, rotate: rotateEl.checked });
+  void copy("link", `${location.origin}${location.pathname}#${hash}`);
+};
+
+const bannerEl = $("banner");
+bannerEl.hidden = localStorage.getItem("e1000-banner-closed") === "1";
+$("bannerClose").onclick = () => {
+  bannerEl.hidden = true;
+  localStorage.setItem("e1000-banner-closed", "1");
+};
+
 // ── job + preview ──────────────────────────────────────────────────────────
 // Validates the height, loads the selected font and returns a line -> bitmap renderer.
 async function makeRenderer(ascentRef: string): Promise<(line: string) => LabelBitmap> {
@@ -546,23 +660,43 @@ async function makeRenderer(ascentRef: string): Promise<(line: string) => LabelB
   return (l) => renderCanvasText(l, font, GLYPH_H * zoom, makeCtx, ascentRef);
 }
 
+// Settings of the editor controls for the given texts (what the CLI needs to print the same label).
+function uiSettings(lines: string[]): Settings {
+  return {
+    ...defaultSettings(),
+    texts: lines,
+    stack: !perLineEl.checked && lines.length > 1,
+    cross: crossEl.checked,
+    font: selectedFont().key,
+    zoom: Number(zoomEl.value),
+    padleft: padNow(),
+  };
+}
+// One label per text, or the whole stacked label.
+const rowCmds = (s: Settings): Settings[] =>
+  s.stack ? [s] : s.texts.map((t) => ({ ...s, texts: [t] }));
+const editorLines = () =>
+  textEl.value
+    .split("\n")
+    .map((l) => l.trimEnd())
+    .filter(Boolean);
+
 let rebuildGen = 0; // a slow older rebuild must not overwrite a newer one
 async function rebuild() {
   const gen = ++rebuildGen;
   current = undefined;
+  editorSet = undefined;
   batch = [];
   texts = [];
   errorEl.textContent = "";
   if (testEl.checked) {
+    editorSet = { ...defaultSettings(), "test-pattern": true };
     batch = [(current = buildTestJob())];
     texts = ["test pattern"];
     return draw();
   }
   try {
-    const lines = textEl.value
-      .split("\n")
-      .map((l) => l.trimEnd())
-      .filter(Boolean);
+    const lines = editorLines();
     if (!lines.length && pending().length) return draw(); // print the queue alone
     if (!lines.length) throw new Error("enter some text");
     if (!perLineEl.checked && lines.length > 2)
@@ -576,6 +710,7 @@ async function rebuild() {
     batch = labels.map((b) => buildJob(b, crossEl.checked, pad));
     texts = perLineEl.checked ? lines : [lines.join(" / ")];
     current = batch[0];
+    editorSet = uiSettings(lines);
   } catch (e) {
     if (gen !== rebuildGen) return; // stale error (e.g. old font failed to load)
     errorEl.textContent = (e as Error).message;
@@ -623,6 +758,7 @@ function paint(
 
 function draw() {
   updatePrint();
+  updateCli();
   const all = allJobs();
   const copies = copyCount();
   let tailLen = 0;
@@ -707,7 +843,8 @@ markSize();
 
 for (const el of [textEl, fontsEl, zoomEl, $("dir"), padEl, testEl, perLineEl])
   el.addEventListener("input", () => void rebuild());
-for (const el of [mirrorEl, rotateEl, copiesEl, tailEl]) el.addEventListener("input", draw);
+for (const el of [mirrorEl, rotateEl, copiesEl, tailEl, listenEl])
+  el.addEventListener("input", draw);
 for (const el of [mirrorEl, rotateEl]) el.addEventListener("input", showQueue);
 showQueue();
 textEl.addEventListener("input", updateSamples);
@@ -808,6 +945,7 @@ btn.print.onclick = async () => {
   // snapshots: the editor can change during the awaits
   const sentBatch = batch;
   const sentTexts = texts;
+  const sentCmds = editorSet && !testEl.checked ? rowCmds(editorSet) : [];
   const isTest = testEl.checked;
   const desc = describeSettings();
   const sent = isTest ? [] : pending();
@@ -844,7 +982,13 @@ btn.print.onclick = async () => {
     for (const q of sent) q.printedAt = now;
     if (!isTest) {
       queue.push(
-        ...sentBatch.map((j, i) => ({ ...j, text: sentTexts[i] ?? "", desc, printedAt: now }))
+        ...sentBatch.map((j, i) => ({
+          ...j,
+          text: sentTexts[i] ?? "",
+          desc,
+          cmd: sentCmds[i],
+          printedAt: now,
+        }))
       );
     }
     saveQueue();
