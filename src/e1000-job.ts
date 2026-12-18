@@ -558,3 +558,56 @@ export function buildLabels(s: Settings, render: (text: string) => LabelBitmap):
   const bmp = stackLines(s.texts.map(render), s.zoom * 2); // gap = a quarter of the line height
   return [{ ...buildJob(bmp, s.cross, s.padleft), text: s.texts.join(" / ") }];
 }
+
+// ── settings to a CLI command and to a share link (pure, no DOM) ──
+
+const isDefault = (s: Settings, n: OptName) => s[n] === OPTIONS[n].def;
+/** Options the generator may print and that differ from their default. */
+const changed = (s: Settings) => OPT_NAMES.filter((n) => OPTIONS[n].gen && !isDefault(s, n));
+
+/** Settings to CLI arguments: changed options, then `--` and the texts (so a text may start with `--`). */
+export function settingsToArgs(s: Settings): string[] {
+  const args = changed(s).flatMap((n) =>
+    OPTIONS[n].type === "flag" ? [`--${n}`] : [`--${n}`, String(s[n])]
+  );
+  return s.texts.length ? [...args, "--", ...s.texts] : args;
+}
+
+/** POSIX single quotes; plain words stay bare. Not for Windows shells. */
+export function shellQuote(arg: string): string {
+  return /^[A-Za-z0-9_/.:=-]+$/.test(arg) ? arg : `'${arg.replaceAll("'", `'\\''`)}'`;
+}
+
+/** The command that prints these settings, run from a clone of the repository. */
+export const settingsToCommand = (s: Settings) =>
+  ["node", "cli/e1000-print.ts", ...settingsToArgs(s)].map(shellQuote).join(" ");
+
+/** Page state that only changes the on-screen preview, never the printed output. */
+export interface UiState {
+  mirror?: boolean;
+  rotate?: boolean;
+}
+
+/** URL hash (without `#`) with the CLI option names, e.g. `zoom=4&cross&text=ABC`; repeated `text` per label. */
+export function settingsToHash(s: Settings, ui: UiState = {}): string {
+  const pair = (k: string, v: string) => new URLSearchParams([[k, v]]).toString();
+  return [
+    ...changed(s).map((n) => (OPTIONS[n].type === "flag" ? n : pair(n, String(s[n])))),
+    ...(ui.mirror ? ["mirror"] : []),
+    ...(ui.rotate ? ["rotate"] : []),
+    ...s.texts.map((t) => pair("text", t)),
+  ].join("&");
+}
+
+/** Inverse of settingsToHash. Unknown keys are ignored, a bad value throws like the CLI. */
+export function hashToSettings(hash: string): { settings: Settings; ui: UiState } {
+  const p = new URLSearchParams(hash.replace(/^#/, ""));
+  const settings = defaultSettings();
+  const set = settings as unknown as Record<string, unknown>;
+  settings.texts = p.getAll("text");
+  for (const n of OPT_NAMES) {
+    if (!OPTIONS[n].gen || !p.has(n)) continue;
+    set[n] = OPTIONS[n].type === "flag" ? true : parseOptValue(n, p.get(n)!);
+  }
+  return { settings, ui: { mirror: p.has("mirror"), rotate: p.has("rotate") } };
+}

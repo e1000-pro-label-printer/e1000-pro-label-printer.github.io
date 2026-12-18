@@ -1,5 +1,6 @@
 // Run: npm test   (node:test, no Bun APIs)
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { type LabelBitmap } from "@mbtech-nl/bitmap";
@@ -12,11 +13,16 @@ import {
   defaultSettings,
   describeReply,
   GLYPH_H,
+  hashToSettings,
   hex,
   parseCsv,
   parseHex,
   renderBuiltin,
   renderCanvasText,
+  settingsToArgs,
+  settingsToCommand,
+  settingsToHash,
+  shellQuote,
   stackLines,
   SYSTEM_FONTS,
 } from "./e1000-job.ts";
@@ -370,4 +376,95 @@ test("findPort: upper-case ids (Windows) and macOS tty.* / cu.* pairs", async ()
     await findPort(lister([{ path: "/dev/tty.usbmodem1", ...E1000 }])),
     "/dev/tty.usbmodem1"
   );
+});
+
+const TEXTS = [
+  "ABC",
+  "it's",
+  'say "hi"',
+  "Ľščťžýáíé ÄÖÜ €",
+  "a\nb",
+  "$HOME `id` !x \\",
+  "two words",
+  "",
+  "-- END --",
+  "--zoom",
+  "-5",
+];
+const allSet = (texts: string[]) => ({
+  ...defaultSettings(),
+  texts,
+  stack: true,
+  cross: true,
+  font: "arial-bold",
+  "font-file": "/tmp/my fonts/It's.ttf",
+  "font-family": "My Font",
+  zoom: 4,
+  padleft: 10,
+  "test-pattern": true,
+  copies: 3,
+  "feed-mm": 1.5,
+  tail: "1b 64 02",
+  listen: 5,
+});
+
+test("settingsToArgs: only changed options, then -- and the texts", () => {
+  assert.deepEqual(settingsToArgs({ ...defaultSettings(), texts: ["ABC"] }), ["--", "ABC"]);
+  assert.deepEqual(settingsToArgs({ ...defaultSettings(), zoom: 4, texts: ["ABC"] }), [
+    "--zoom",
+    "4",
+    "--",
+    "ABC",
+  ]);
+  assert.deepEqual(settingsToArgs({ ...defaultSettings(), "test-pattern": true }), [
+    "--test-pattern",
+  ]);
+  // padleft 0 differs from "unset"
+  assert.deepEqual(settingsToArgs({ ...defaultSettings(), padleft: 0 }), ["--padleft", "0"]);
+});
+
+test("round trip: argsToSettings(settingsToArgs(s)) equals s", () => {
+  for (const s of [
+    defaultSettings(),
+    allSet([]),
+    ...TEXTS.map((t) => ({ ...allSet([t, "x"]), stack: false })),
+    ...TEXTS.map((t) => ({ ...defaultSettings(), texts: [t] })),
+  ])
+    assert.deepEqual(argsToSettings(settingsToArgs(s)), s);
+});
+
+test("round trip: hashToSettings(settingsToHash(s)) equals s, UI keys travel along", () => {
+  for (const s of [defaultSettings(), allSet([]), ...TEXTS.map((t) => allSet([t, "x"]))]) {
+    const back = hashToSettings(settingsToHash(s));
+    assert.deepEqual(back.settings, s);
+    assert.deepEqual(back.ui, { mirror: false, rotate: false });
+  }
+  const s = { ...defaultSettings(), zoom: 4, cross: true, texts: ["ABC"] };
+  assert.equal(settingsToHash(s, { rotate: true }), "cross&zoom=4&rotate&text=ABC");
+  assert.deepEqual(hashToSettings("#zoom=4&mirror&junk=1&text=A").ui, {
+    mirror: true,
+    rotate: false,
+  });
+  assert.throws(() => hashToSettings("zoom=x"), /--zoom must be a positive integer/);
+  // local-only options are not shared
+  assert.equal(hashToSettings("port=%2Fdev%2Fx&preview").settings.port, "");
+});
+
+test("shellQuote: sh gives the original string back", () => {
+  assert.equal(shellQuote("--zoom"), "--zoom");
+  assert.equal(shellQuote("cli/e1000-print.ts"), "cli/e1000-print.ts");
+  assert.equal(shellQuote("it's"), "'it'\\''s'");
+  assert.equal(shellQuote(""), "''");
+  for (const t of [...TEXTS, "a'b'c", "''", "tab\there", "\\n", "*", "~", "a;b|c&d", "#x", "{a,b}"])
+    assert.equal(execFileSync("sh", ["-c", `printf %s ${shellQuote(t)}`]).toString(), t, t);
+});
+
+test("settingsToCommand: sh splits it back into the original arguments", () => {
+  const s = { ...allSet(["it's", "-- END --"]), "test-pattern": false };
+  const out = execFileSync("sh", ["-c", `printf '%s\\0' ${settingsToCommand(s)}`]).toString();
+  assert.deepEqual(out.split("\0").slice(0, -1), [
+    "node",
+    "cli/e1000-print.ts",
+    ...settingsToArgs(s),
+  ]);
 });
