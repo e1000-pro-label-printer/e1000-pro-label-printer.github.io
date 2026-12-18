@@ -4,17 +4,25 @@
 //
 // Usage (printer must be frozen first, e.g. after printing "A"):
 //   node cli/e1000-recover.ts [--port PATH] [--step N]   # --step: run only step N
+// Without --port the printer is found by its USB id (0d28:ccdd).
 
 import { setTimeout as sleep } from "node:timers/promises";
 import { SerialPort } from "serialport";
 import { describeReply, hex, STATUS_QUERY } from "../src/e1000-job.ts";
+import { findPort } from "../src/find-port.ts";
 
 const args = process.argv.slice(2);
 const opt = (n: string) => {
   const i = args.indexOf(`--${n}`);
   return i >= 0 ? args[i + 1] : undefined;
 };
-const PORT = opt("port") ?? "";
+let PORT: string;
+try {
+  PORT = opt("port") ?? (await findPort());
+} catch (e) {
+  console.error((e as Error).message);
+  process.exit(1);
+}
 const ONLY = opt("step") === undefined ? undefined : Number(opt("step"));
 
 let port!: SerialPort;

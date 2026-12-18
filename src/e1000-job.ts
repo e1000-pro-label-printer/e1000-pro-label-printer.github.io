@@ -432,3 +432,129 @@ export function parseCsv(text: string): string[][] {
   if (cell || row.length) rows.push([...row, cell]); // last line without a newline
   return rows;
 }
+
+// ── settings: one option table for the CLI parser, the command generator and share links ──
+
+export interface Settings {
+  texts: string[];
+  stack: boolean;
+  cross: boolean;
+  font: string;
+  "font-file": string;
+  "font-family": string;
+  zoom: number;
+  padleft: number | undefined;
+  "test-pattern": boolean;
+  copies: number;
+  "feed-mm": number;
+  tail: string;
+  listen: number;
+  poll: number;
+  port: string;
+  out: string;
+  preview: boolean;
+}
+export type OptName = Exclude<keyof Settings, "texts">;
+
+export interface OptionSpec {
+  type: "flag" | "int" | "number" | "string";
+  def: boolean | number | string | undefined;
+  /** Smallest accepted number. */
+  min?: number;
+  /** Error text after "--name must be", e.g. "a positive integer". */
+  must?: string;
+  /** Throws on a bad string value. */
+  check?: (raw: string) => void;
+  /** Whether the command generator may print it (false: local to one machine or run). */
+  gen: boolean;
+}
+
+// Order = order in a generated command.
+export const OPTIONS: Record<OptName, OptionSpec> = {
+  stack: { type: "flag", def: false, gen: true },
+  cross: { type: "flag", def: false, gen: true },
+  font: { type: "string", def: "builtin", gen: true },
+  "font-file": { type: "string", def: "", gen: true },
+  "font-family": { type: "string", def: "", gen: true },
+  zoom: { type: "int", def: 2, min: 1, must: "a positive integer", gen: true },
+  padleft: { type: "int", def: undefined, min: 0, must: "an integer >= 0", gen: true },
+  "test-pattern": { type: "flag", def: false, gen: true },
+  copies: { type: "int", def: 1, min: 1, must: "a positive integer", gen: true },
+  "feed-mm": { type: "number", def: 0, min: 0, must: "mm >= 0", gen: true },
+  tail: { type: "string", def: "", check: parseHex, gen: true },
+  listen: { type: "number", def: 60, min: 0, must: "seconds >= 0", gen: true },
+  poll: { type: "number", def: 0, min: 0, must: "ms >= 0", gen: false },
+  port: { type: "string", def: "", gen: false },
+  out: { type: "string", def: "", gen: false },
+  preview: { type: "flag", def: false, gen: false },
+};
+const OPT_NAMES = Object.keys(OPTIONS) as OptName[];
+
+export function defaultSettings(): Settings {
+  return {
+    texts: [],
+    ...Object.fromEntries(OPT_NAMES.map((n) => [n, OPTIONS[n].def])),
+  } as unknown as Settings;
+}
+
+/** Validates the text of one non-flag option; the messages are the CLI's error messages. */
+export function parseOptValue(name: OptName, raw: string): number | string {
+  const spec = OPTIONS[name];
+  if (spec.type === "string") {
+    try {
+      spec.check?.(raw);
+    } catch (e) {
+      throw new Error(`--${name}: ${(e as Error).message}`);
+    }
+    return raw;
+  }
+  const n = raw.trim() === "" ? NaN : Number(raw);
+  const ok = spec.type === "int" ? Number.isInteger(n) : Number.isFinite(n);
+  if (!ok || n < (spec.min ?? -Infinity))
+    throw new Error(`--${name} must be ${spec.must}, got "${raw}"`);
+  return n;
+}
+
+/** CLI arguments to settings. Everything after a lone `--` is text. Throws on an unknown or bad option. */
+export function argsToSettings(argv: string[]): Settings {
+  const s = defaultSettings();
+  const set = s as unknown as Record<string, unknown>;
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--") {
+      s.texts.push(...argv.slice(i + 1));
+      break;
+    }
+    if (!a.startsWith("--")) {
+      s.texts.push(a);
+      continue;
+    }
+    const name = a.slice(2) as OptName;
+    if (!Object.hasOwn(OPTIONS, name)) throw new Error(`unknown option ${a}`);
+    if (OPTIONS[name].type === "flag") set[name] = true;
+    else {
+      const raw = argv[++i];
+      if (raw === undefined) throw new Error(`--${name} needs a value`);
+      set[name] = parseOptValue(name, raw);
+    }
+  }
+  return s;
+}
+
+export interface Label extends Job {
+  text: string; // what the log and the queue show
+}
+
+/**
+ * Settings to the labels one print run sends: the calibration pattern, one stacked label
+ * (at most 2 lines) or one label per text. `render` turns one text into a bitmap.
+ */
+export function buildLabels(s: Settings, render: (text: string) => LabelBitmap): Label[] {
+  if (s["test-pattern"]) return [{ ...buildTestJob(), text: "test pattern" }];
+  if (!s.stack)
+    return s.texts.map((t) => ({ ...buildJob(render(t), s.cross, s.padleft), text: t }));
+  if (s.texts.length > 2)
+    throw new Error("--stack takes at most 2 texts, or drop --stack for one label per text");
+  const bmp = stackLines(s.texts.map(render), s.zoom * 2); // gap = a quarter of the line height
+  return [{ ...buildJob(bmp, s.cross, s.padleft), text: s.texts.join(" / ") }];
+}

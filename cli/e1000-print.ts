@@ -3,26 +3,30 @@
 // Reported working on firmware V0.2.4 @ 115200; see review notes in that file.
 // Browser version (Web Serial): npm run serve
 //
-// Usage:
+// Usage (full reference: docs/cli.md); without --port the printer is found by its USB id:
 //   node cli/e1000-print.ts "ESP32-S31"                        # along tape, zoom 2
 //   node cli/e1000-print.ts "ABC" --zoom 6 --font arial-bold   # 6 mm, TrueType font
-//   node cli/e1000-print.ts "ESP32-S31" --zoom 4 --font din-condensed
+//   node cli/e1000-print.ts "ABC" --font-file ./MyFont.ttf     # any font file (--font-family NAME: installed font)
 //   node cli/e1000-print.ts "FOTKY" --cross                    # across tape
+//   node cli/e1000-print.ts --stack "UPPER" "LOWER"            # two lines on one label
+//   node cli/e1000-print.ts --test-pattern                     # calibration label
 //   node cli/e1000-print.ts "ABC" --preview                    # ASCII preview only
 //   node cli/e1000-print.ts "ABC" --padleft 10 --out job.bin --port /dev/cu.usbmodemXXXX
 //   node cli/e1000-print.ts "ABC" --tail "1b 64 02" --listen 60      # freeze test, see docs/freeze-research.md
-//   node cli/e1000-print.ts "A" "B" "C" --copies 2               # batch: A A B B C C in one write
-//   node cli/e1000-print.ts "A" --listen 10 --poll 250              # status query every 250 ms after the job
+//   node cli/e1000-print.ts "A" "B" "C" --copies 2             # batch: A A B B C C in one write
+//   node cli/e1000-print.ts "A" --listen 10 --poll 250         # status query every 250 ms after the job
+//   node cli/e1000-print.ts -- "-- END --"                     # text that starts with --
 //
 // WARNING: firmware freezes once it has printed everything sent before the print ended —
 // power-cycle after every run. Several labels in one run work (batch), see docs/freeze-research.md.
 
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { SerialPort } from "serialport";
 import {
+  argsToSettings,
   batchPayload,
-  buildJob,
+  buildLabels,
   describeReply,
   GLYPH_H,
   hex,
@@ -32,96 +36,80 @@ import {
   renderCanvasText,
   STATUS_QUERY,
   SYSTEM_FONTS,
+  type Label,
+  type Settings,
 } from "../src/e1000-job.ts";
+import { findPort } from "../src/find-port.ts";
 
-const args = process.argv.slice(2);
-const flag = (n: string) => args.includes(`--${n}`);
-const opt = (n: string): string | undefined => {
-  const i = args.indexOf(`--${n}`);
-  return i >= 0 ? args[i + 1] : undefined;
-};
-const VALUE_OPTS = [
-  "zoom",
-  "font",
-  "padleft",
-  "port",
-  "out",
-  "tail",
-  "listen",
-  "poll",
-  "copies",
-  "feed-mm",
-];
-const texts = args.filter(
-  (a, i) => !a.startsWith("--") && !VALUE_OPTS.includes(args[i - 1]?.slice(2) ?? "")
-);
-if (!texts.length) {
-  console.error(
-    'usage: node cli/e1000-print.ts "TEXT" ["TEXT" ...] [--cross] [--zoom N] [--font FONT] [--padleft N] [--preview] [--port PATH] [--out FILE] [--tail HEX] [--listen SEC] [--poll MS] [--copies N] [--feed-mm MM]'
-  );
-  process.exit(1);
-}
-const ZOOM = Number(opt("zoom") ?? 2);
-const CROSS = flag("cross");
-const FONT = opt("font") ?? "builtin";
-const PORT = opt("port") ?? "";
-const OUT = opt("out");
-const PADLEFT_OVERRIDE = opt("padleft") === undefined ? undefined : Number(opt("padleft"));
-if (!Number.isInteger(ZOOM) || ZOOM < 1) {
-  console.error(`--zoom must be a positive integer, got "${opt("zoom")}"`);
-  process.exit(1);
-}
-const LISTEN = Number(opt("listen") ?? 60);
-if (!Number.isFinite(LISTEN) || LISTEN < 0) {
-  console.error(`--listen must be seconds >= 0, got "${opt("listen")}"`);
-  process.exit(1);
-}
-const COPIES = Number(opt("copies") ?? 1);
-if (!Number.isInteger(COPIES) || COPIES < 1) {
-  console.error(`--copies must be a positive integer, got "${opt("copies")}"`);
-  process.exit(1);
-}
-const POLL = Number(opt("poll") ?? 0);
-if (!Number.isFinite(POLL) || POLL < 0) {
-  console.error(`--poll must be ms >= 0, got "${opt("poll")}"`);
-  process.exit(1);
-}
-const FEED_MM = Number(opt("feed-mm") ?? 0);
-if (!Number.isFinite(FEED_MM) || FEED_MM < 0) {
-  console.error(`--feed-mm must be mm >= 0, got "${opt("feed-mm")}"`);
-  process.exit(1);
-}
-let TAIL: Uint8Array;
+const USAGE =
+  'usage: node cli/e1000-print.ts [options] [--] "TEXT" ["TEXT" ...]\n' +
+  "  --stack  --cross  --font KEY  --font-file PATH  --font-family NAME  --zoom N  --padleft N\n" +
+  "  --test-pattern  --copies N  --feed-mm MM  --tail HEX  --listen SEC  --poll MS\n" +
+  "  --preview  --port PATH  --out FILE        (see docs/cli.md)";
+let S: Settings;
 try {
-  TAIL = parseHex(opt("tail") ?? "");
+  S = argsToSettings(process.argv.slice(2));
 } catch (e) {
-  console.error(`--tail: ${(e as Error).message}`);
+  console.error((e as Error).message);
   process.exit(1);
 }
+if (!S.texts.length && !S["test-pattern"]) {
+  console.error(USAGE);
+  process.exit(1);
+}
+const {
+  zoom: ZOOM,
+  cross: CROSS,
+  copies: COPIES,
+  listen: LISTEN,
+  poll: POLL,
+  out: OUT,
+  "feed-mm": FEED_MM,
+} = S;
+const TAIL = parseHex(S.tail); // validated by argsToSettings
+const FONT = S["font-file"] || S["font-family"] || S.font;
 
-let built;
+// CSS font for a pixel size, or undefined for the built-in bitmap font.
+async function loadFont(): Promise<((px: number) => string) | undefined> {
+  const { GlobalFonts } = await import("@napi-rs/canvas");
+  if (S["font-file"]) {
+    const family = S["font-family"] || "e1000-font-file";
+    if (!existsSync(S["font-file"])) throw new Error(`font file not found: ${S["font-file"]}`);
+    if (!GlobalFonts.registerFromPath(S["font-file"], family))
+      throw new Error(`cannot load font file ${S["font-file"]}`);
+    return (px) => `normal ${px}px "${family}"`;
+  }
+  if (S["font-family"]) {
+    // installed fonts are found by name on every OS
+    if (!GlobalFonts.has(S["font-family"]))
+      throw new Error(`font family "${S["font-family"]}" not found`);
+    return (px) => `normal ${px}px "${S["font-family"]}"`;
+  }
+  if (S.font === "builtin") return undefined;
+  const spec = SYSTEM_FONTS[S.font];
+  if (!spec)
+    throw new Error(
+      `unknown font "${S.font}"; available: builtin, ${Object.keys(SYSTEM_FONTS)
+        .filter((k) => SYSTEM_FONTS[k]?.file)
+        .join(", ")}`
+    );
+  if (!spec.file || !spec.family) throw new Error(`font "${S.font}" is browser-only`);
+  GlobalFonts.registerFromPath(spec.file, spec.family);
+  return (px) => `${spec.weight ?? "normal"} ${px}px "${spec.family}"`;
+}
+
+let built: Label[];
 try {
   let render = (t: string) => renderBuiltin(t, ZOOM);
-  if (FONT !== "builtin") {
-    const spec = SYSTEM_FONTS[FONT];
-    if (!spec)
-      throw new Error(
-        `unknown font "${FONT}"; available: builtin, ${Object.keys(SYSTEM_FONTS)
-          .filter((k) => SYSTEM_FONTS[k]?.file)
-          .join(", ")}`
-      );
-    if (!spec.file || !spec.family) throw new Error(`font "${FONT}" is browser-only`);
-    const { createCanvas, GlobalFonts } = await import("@napi-rs/canvas");
-    GlobalFonts.registerFromPath(spec.file, spec.family);
+  const font = S["test-pattern"] ? undefined : await loadFont();
+  if (font) {
+    const { createCanvas } = await import("@napi-rs/canvas");
+    // same ascent reference for every text = same font size, as in the web page
+    const ref = S.texts.join(" ");
     render = (t) =>
-      renderCanvasText(
-        t,
-        (px) => `${spec.weight ?? "normal"} ${px}px "${spec.family}"`,
-        GLYPH_H * ZOOM,
-        (w, h) => createCanvas(w, h).getContext("2d")
-      );
+      renderCanvasText(t, font, GLYPH_H * ZOOM, (w, h) => createCanvas(w, h).getContext("2d"), ref);
   }
-  built = texts.map((t) => buildJob(render(t), CROSS, PADLEFT_OVERRIDE));
+  built = buildLabels(S, render);
 } catch (e) {
   console.error((e as Error).message);
   process.exit(1);
@@ -146,9 +134,9 @@ const job = batchPayload(
 );
 
 console.log(`orient=${CROSS ? "across" : "along"} zoom=${ZOOM} font=${FONT}`);
-built.forEach(({ raster, padLeft }, i) => {
+built.forEach(({ raster, padLeft, text }, i) => {
   console.log(
-    `label ${i + 1}/${built.length} "${texts[i]}" padLeft=${padLeft} bitmap=${raster.widthPx}x${raster.heightPx}px = ${(raster.widthPx / 8).toFixed(1)}x${(raster.heightPx / 8).toFixed(1)} mm`
+    `label ${i + 1}/${built.length} "${text}" padLeft=${padLeft} bitmap=${raster.widthPx}x${raster.heightPx}px = ${(raster.widthPx / 8).toFixed(1)}x${(raster.heightPx / 8).toFixed(1)} mm`
   );
   console.log(previewArt(raster));
 });
@@ -160,12 +148,19 @@ if (OUT) {
   writeFileSync(OUT, job);
   console.log(`written: ${OUT}`);
 }
-if (flag("preview")) {
+if (S.preview) {
   console.log("(preview only — not printing)");
   process.exit(0);
 }
 
 // send: status query, batch, listen for replies, status query again
+let PORT: string;
+try {
+  PORT = S.port || (await findPort());
+} catch (e) {
+  console.error((e as Error).message);
+  process.exit(1);
+}
 const port = new SerialPort({ path: PORT, baudRate: 115200, autoOpen: false });
 let rx: Buffer[] = [];
 let t0 = performance.now();

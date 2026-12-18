@@ -4,9 +4,12 @@ import { existsSync } from "node:fs";
 import { test } from "node:test";
 import { type LabelBitmap } from "@mbtech-nl/bitmap";
 import {
+  argsToSettings,
   batchPayload,
+  buildLabels,
   buildJob,
   buildTestJob,
+  defaultSettings,
   describeReply,
   GLYPH_H,
   hex,
@@ -17,6 +20,7 @@ import {
   stackLines,
   SYSTEM_FONTS,
 } from "./e1000-job.ts";
+import { findPort, type ListedPort } from "./find-port.ts";
 
 test("builtin ESP32-S31 zoom 2 along the tape", () => {
   const { job, raster, padLeft } = buildJob(renderBuiltin("ESP32-S31", 2), false);
@@ -242,4 +246,128 @@ test("parseCsv: CRLF, BOM and trailing newline", () => {
     ["a", "b"],
     ["", ""],
   ]);
+});
+
+const builtin =
+  (zoom = 2) =>
+  (s: string) =>
+    renderBuiltin(s, zoom);
+
+test("--stack with two texts equals stackLines on the same bitmaps", () => {
+  const s = argsToSettings(["--stack", "--zoom", "3", "AB", "CD"]);
+  const [label, ...more] = buildLabels(s, builtin(3));
+  assert.equal(more.length, 0);
+  const direct = buildJob(stackLines([renderBuiltin("AB", 3), renderBuiltin("CD", 3)], 6), false);
+  assert.deepEqual(label.job, direct.job);
+  assert.equal(label.text, "AB / CD");
+});
+
+test("--stack with three texts is an error, without --stack each text is a label", () => {
+  assert.throws(
+    () => buildLabels(argsToSettings(["--stack", "A", "B", "C"]), builtin()),
+    /at most 2/
+  );
+  assert.equal(buildLabels(argsToSettings(["A", "B", "C"]), builtin()).length, 3);
+});
+
+test("--test-pattern builds the calibration job and needs no text", () => {
+  const [label, ...more] = buildLabels(argsToSettings(["--test-pattern"]), builtin());
+  assert.equal(more.length, 0);
+  assert.deepEqual(label.job, buildTestJob().job);
+});
+
+test("argsToSettings: defaults, values, flags, texts", () => {
+  assert.deepEqual(argsToSettings([]), defaultSettings());
+  const s = argsToSettings([
+    "A",
+    "--zoom",
+    "4",
+    "--cross",
+    "B",
+    "--padleft",
+    "0",
+    "--feed-mm",
+    "1.5",
+  ]);
+  assert.deepEqual(s.texts, ["A", "B"]);
+  assert.equal(s.zoom, 4);
+  assert.equal(s.cross, true);
+  assert.equal(s.padleft, 0);
+  assert.equal(s["feed-mm"], 1.5);
+  assert.equal(s.listen, 60);
+});
+
+test("argsToSettings: a lone -- makes everything after it text", () => {
+  assert.deepEqual(argsToSettings(["--", "-- END --", "--zoom"]).texts, ["-- END --", "--zoom"]);
+  const s = argsToSettings(["--zoom", "3", "--", "--cross"]);
+  assert.equal(s.zoom, 3);
+  assert.equal(s.cross, false);
+  assert.deepEqual(s.texts, ["--cross"]);
+});
+
+test("argsToSettings: unknown option and every error message", () => {
+  const bad = (argv: string[], re: RegExp) => assert.throws(() => argsToSettings(argv), re);
+  bad(["--xyz"], /^Error: unknown option --xyz$/);
+  bad(["--constructor"], /unknown option/);
+  bad(["--zoom"], /--zoom needs a value/);
+  bad(["--zoom", "x"], /^Error: --zoom must be a positive integer, got "x"$/);
+  bad(["--zoom", "0"], /--zoom must be a positive integer, got "0"/);
+  bad(["--zoom", "1.5"], /--zoom must be a positive integer/);
+  bad(["--listen", "-1"], /^Error: --listen must be seconds >= 0, got "-1"$/);
+  bad(["--copies", "0"], /^Error: --copies must be a positive integer, got "0"$/);
+  bad(["--poll", "x"], /^Error: --poll must be ms >= 0, got "x"$/);
+  bad(["--feed-mm", "-2"], /^Error: --feed-mm must be mm >= 0, got "-2"$/);
+  bad(["--padleft", "-1"], /--padleft must be an integer >= 0/);
+  bad(["--tail", "zz"], /^Error: --tail: bad hex "zz"$/);
+  bad(["--tail", "1f 11 33"], /--tail: refusing/);
+});
+
+const E1000 = { vendorId: "0d28", productId: "ccdd" };
+const lister = (ports: ListedPort[]) => () => Promise.resolve(ports);
+
+test("findPort: none, one, several", async () => {
+  await assert.rejects(
+    findPort(
+      lister([
+        { path: "/dev/ttyS0" },
+        { path: "/dev/ttyUSB0", vendorId: "1a86", productId: "7523" },
+      ])
+    ),
+    /no E1000 found \(USB 0d28:ccdd\); connected serial ports: \/dev\/ttyS0, \/dev\/ttyUSB0/
+  );
+  await assert.rejects(findPort(lister([])), /connected serial ports: none/);
+  assert.equal(
+    await findPort(lister([{ path: "/dev/ttyS0" }, { path: "/dev/ttyACM0", ...E1000 }])),
+    "/dev/ttyACM0"
+  );
+  await assert.rejects(
+    findPort(
+      lister([
+        { path: "/dev/ttyACM0", ...E1000 },
+        { path: "/dev/ttyACM1", ...E1000 },
+      ])
+    ),
+    /several E1000 found: \/dev\/ttyACM0, \/dev\/ttyACM1; use --port PATH/
+  );
+});
+
+test("findPort: upper-case ids (Windows) and macOS tty.* / cu.* pairs", async () => {
+  assert.equal(
+    await findPort(lister([{ path: "COM3", vendorId: "0D28", productId: "CCDD" }])),
+    "COM3"
+  );
+  assert.equal(
+    await findPort(
+      lister([
+        { path: "/dev/tty.usbmodem1", ...E1000 },
+        { path: "/dev/cu.usbmodem1", ...E1000 },
+      ])
+    ),
+    "/dev/cu.usbmodem1"
+  );
+  // a lone tty.* (no cu.* twin) is kept
+  assert.equal(
+    await findPort(lister([{ path: "/dev/tty.usbmodem1", ...E1000 }])),
+    "/dev/tty.usbmodem1"
+  );
 });
