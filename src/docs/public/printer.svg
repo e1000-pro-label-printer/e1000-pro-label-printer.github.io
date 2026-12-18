@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-12 0 424 770" role="img" aria-label="E1000 PRO label printer">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-24 -20 452 806" role="img" aria-label="E1000 PRO label printer">
 <title>E1000 PRO label printer</title>
-<path d="M378 40 L406 50 L402 100 L372 104 Z" fill="#262626"/>
-<path d="M8 76 Q8 20 64 20 H336 Q392 20 392 76 V385 C392 405 380 405 380 425 V694 Q380 750 324 750 H76 Q20 750 20 694 V425 C20 405 8 405 8 385 Z" fill="#1c1c1c"/>
-<path d="M28 88 Q28 50 68 50 H332 Q372 50 372 88 V388 C372 406 360 406 360 424 V690 Q360 726 324 726 H76 Q40 726 40 690 V424 C40 406 28 406 28 388 Z" fill="#3a3b3d"/>
+<path d="M340 -9 L410 -6 Q421 -4 421 10 L421 95 L398 126 Z" fill="#262626"/>
+<path d="M-9 110 C-9 30 20 -9 70 -9 H340 C385 -9 409 20 409 80 V360 C409 430 383 470 383 540 V705 C383 750 360 775 310 775 H90 C40 775 17 750 17 705 V540 C17 470 -9 430 -9 360 Z" fill="#1c1c1c"/>
+<path d="M33 78 C33 52 45 42 70 42 H330 C355 42 367 52 367 78 V180 C367 200 377 200 377 220 V365 C377 425 369 470 369 540 V712 C369 740 355 752 325 752 H75 C45 752 31 740 31 712 V540 C31 470 23 425 23 365 V220 C23 200 33 200 33 180 Z" fill="#3a3b3d"/>
 <rect x="62" y="70" width="276" height="128" rx="16" fill="#151515"/>
 <rect x="78" y="84" width="244" height="100" rx="4" fill="#b4bcb2"/>
 <text x="88" y="142" font-size="25" fill="#5c625b" font-family="Courier New,monospace">Data Transfer</text>
