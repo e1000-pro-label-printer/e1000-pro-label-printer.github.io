@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>E1000 PRO — label printing</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --accent: light-dark(#1f5fd6, #7aa7ff);
+        --line: #8884;
+        --bg: light-dark(#f4f1ea, #1d1c1a);
+        --stage: light-dark(#e3ded3, #2b2a27);
+        accent-color: var(--accent);
+        background: var(--bg);
+        font:
+          16px/1.4 system-ui,
+          sans-serif;
+      }
+      body {
+        max-width: 40rem;
+        margin: auto;
+        padding: 0 1rem;
+        display: grid;
+        gap: 1rem;
+        grid-template-areas: "head" "stage" "controls" "queue" "bar";
+      }
+      /* wide screens: tape and queue on the left, controls on the right */
+      @media (width >= 60rem) {
+        body {
+          max-width: 64rem;
+          grid-template-columns: 1fr 22rem;
+          grid-template-rows: auto auto 1fr auto;
+          grid-template-areas: "head head" "stage controls" "queue controls" "queue bar";
+          column-gap: 2rem;
+        }
+        /* not sticky any more: the queue sits under the stage, a sticky tape would cover it */
+        #stage {
+          align-self: start;
+        }
+      }
+      /* "Full width" toggle: use the whole window instead of the centred column */
+      html.wide body {
+        max-width: none;
+      }
+      #wide {
+        margin-left: auto;
+        margin-right: 0.5rem;
+      }
+      header {
+        grid-area: head;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-top: 1rem;
+      }
+      h1 {
+        font-size: 1.5rem;
+        margin: 0;
+      }
+      h1 small {
+        display: block;
+        font-size: 0.9rem;
+        font-weight: normal;
+        opacity: 0.7;
+      }
+      input,
+      textarea,
+      button {
+        font: inherit;
+        color: inherit;
+      }
+      button,
+      textarea,
+      input:is([type="search"], [type="number"], :not([type])) {
+        padding: 0.4rem 0.6rem;
+        border: 1px solid var(--line);
+        border-radius: 0.4rem;
+        background: none;
+      }
+      button:disabled {
+        opacity: 0.5;
+      }
+      button:not(:disabled):hover,
+      .seg label:hover,
+      #fonts label:hover {
+        background: color-mix(in srgb, var(--accent) 10%, transparent);
+      }
+      :focus-visible,
+      :is(.seg, #fonts) label:has(:focus-visible) {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      /* connection pill + its menu */
+      #conn {
+        border-radius: 99rem;
+        anchor-name: --conn;
+      }
+      #conn::before {
+        content: "● ";
+        color: #888;
+      }
+      #conn.on::before {
+        color: #2a9d4b;
+      }
+      #connMenu {
+        position-anchor: --conn;
+        inset: auto;
+        top: anchor(bottom);
+        right: anchor(right);
+        margin: 0.4rem 0 0;
+        padding: 0.4rem;
+        border: 1px solid var(--line);
+        border-radius: 0.5rem;
+        background: var(--bg);
+        box-shadow: 0 4px 16px #0003;
+      }
+      #connMenu:popover-open {
+        display: grid;
+        gap: 0.3rem;
+      }
+
+      /* the stage: tape in true proportions (12 mm wide), black on white */
+      #stage {
+        grid-area: stage;
+        margin: 0;
+        padding: 1.5rem 0 1rem;
+        border-radius: 0.75rem;
+        background: var(--stage);
+        display: grid;
+        justify-items: center;
+        gap: 0.4rem;
+        overflow: hidden;
+      }
+      #preview {
+        display: block; /* no inline gap: the height ruler matches the tape exactly */
+        image-rendering: pixelated;
+        border-inline: 1px dashed #0007; /* cut lines */
+        /* faint tape continuing on both sides of the label */
+        box-shadow:
+          -2rem 0 0 light-dark(#fffa, #fff3),
+          2rem 0 0 light-dark(#fffa, #fff3),
+          0 1px 4px #0003;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        #preview.feed {
+          animation: feed 0.6s ease-out;
+        }
+      }
+      @keyframes feed {
+        from {
+          translate: -3rem 0;
+          opacity: 0;
+        }
+      }
+      /* mm ruler under the tape; --mm (px per mm) is set in main.ts */
+      #ruler {
+        height: 0.6rem;
+        border-top: 1px solid currentColor;
+        opacity: 0.5;
+        background:
+          repeating-linear-gradient(
+              to right,
+              currentColor 0 1px,
+              transparent 1px calc(var(--mm) * 5)
+            )
+            0 0 / 100% 100% no-repeat,
+          repeating-linear-gradient(to right, currentColor 0 1px, transparent 1px var(--mm)) 0 0 /
+            100% 50% no-repeat;
+      }
+      body:has(#rotate:not(:checked)) #ruler {
+        display: none;
+      }
+      /* tape height ruler left of the label (12 mm tape across the head); --mm set in main.ts */
+      #tape {
+        position: relative;
+      }
+      #vruler {
+        position: absolute;
+        right: 100%;
+        top: 0;
+        height: 100%;
+        width: 0.6rem;
+        margin-right: 2.2rem;
+        border-right: 1px solid currentColor;
+        opacity: 0.5;
+        background:
+          repeating-linear-gradient(
+              to bottom,
+              currentColor 0 1px,
+              transparent 1px calc(var(--mm) * 5)
+            )
+            0 0 / 100% 100% no-repeat,
+          repeating-linear-gradient(to bottom, currentColor 0 1px, transparent 1px var(--mm)) 100%
+            0 / 50% 100% no-repeat;
+      }
+      body:has(#rotate:not(:checked)) #vruler {
+        display: none;
+      }
+      /* print queue: one row per job, printed before the editor label */
+      #queue {
+        grid-area: queue;
+        display: grid;
+        gap: 0.5rem;
+        align-content: start;
+        min-width: 0;
+      }
+      #queue .row {
+        justify-content: space-between;
+      }
+      #queueWrap {
+        overflow: auto;
+        max-height: 60vh;
+        border: 1px solid var(--line);
+        border-radius: 0.5rem;
+        background: var(--stage);
+      }
+      #queueTable {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 0.85rem;
+      }
+      #queueTable th,
+      #queueTable td {
+        padding: 0.3rem 0.6rem;
+        text-align: left;
+        border-bottom: 1px solid var(--line);
+      }
+      #queueTable thead th {
+        position: sticky;
+        top: 0;
+        background: var(--stage);
+        border-bottom-color: var(--accent);
+      }
+      #queueTable .num {
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+      #queueTable tr.printed > :not(:last-child) {
+        opacity: 0.55;
+      }
+      #queueTable .label {
+        display: grid;
+        justify-items: start;
+        gap: 0.25rem;
+      }
+      #queue .actions {
+        display: flex;
+        gap: 0.5rem;
+        justify-content: flex-end;
+      }
+      .badge {
+        padding: 0.1rem 0.5rem;
+        border-radius: 0.4rem;
+        background: color-mix(in srgb, var(--accent) 12%, transparent);
+        white-space: pre;
+        font-variant-numeric: tabular-nums;
+      }
+      #queueTable canvas {
+        display: block;
+        height: 2.5rem;
+        width: auto;
+        max-width: 40vw;
+        image-rendering: pixelated;
+        box-shadow: 0 1px 4px #0003;
+      }
+      #dims {
+        font-size: 0.85rem;
+        opacity: 0.7;
+        font-variant-numeric: tabular-nums;
+      }
+      #testHelp {
+        display: none;
+        font-size: 0.85rem;
+        max-width: 28rem;
+        padding-inline: 1rem;
+      }
+      body:has(#testPattern:checked) #testHelp {
+        display: block;
+      }
+      #error {
+        color: light-dark(#b00020, #ff7a7a);
+        padding-inline: 1rem;
+      }
+
+      /* controls */
+      #controls {
+        grid-area: controls;
+        display: grid;
+        gap: 1rem;
+        align-content: start;
+      }
+      #text {
+        width: 100%;
+        box-sizing: border-box;
+        font-size: 1.5rem;
+        line-height: 1.25;
+        resize: none;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 6rem 1fr;
+        gap: 0.75rem 1rem;
+        align-items: center;
+      }
+      #fontBtn {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.5rem;
+        text-align: left;
+        font-size: 1.1rem;
+        overflow: hidden;
+        white-space: nowrap;
+      }
+      #fontBtn::after {
+        content: "▾";
+        font: 1rem system-ui;
+        opacity: 0.6;
+      }
+      /* segmented controls: joined buttons or radio labels */
+      .seg {
+        display: flex;
+        justify-self: start;
+      }
+      .seg > * {
+        border: 1px solid var(--line);
+        border-radius: 0;
+        margin-left: -1px;
+        padding: 0.4rem 0.8rem;
+        cursor: pointer;
+      }
+      .seg > :first-child {
+        border-radius: 0.4rem 0 0 0.4rem;
+        margin-left: 0;
+      }
+      .seg > :last-child {
+        border-radius: 0 0.4rem 0.4rem 0;
+      }
+      .seg input {
+        position: absolute;
+        opacity: 0;
+      }
+      .seg > :is([aria-pressed="true"], :has(:checked)),
+      #wide[aria-pressed="true"] {
+        background: color-mix(in srgb, var(--accent) 22%, transparent);
+        border-color: var(--accent);
+        position: relative; /* accent border above the neighbours */
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem 1rem;
+        align-items: center;
+      }
+      #zoom,
+      #padleft,
+      #copies,
+      #listen {
+        width: 4rem;
+      }
+      details {
+        border-top: 1px solid var(--line);
+        padding-top: 0.5rem;
+      }
+      details > :not(summary) {
+        margin-top: 0.75rem;
+      }
+      #info,
+      #log {
+        font:
+          0.85rem ui-monospace,
+          monospace;
+        opacity: 0.75;
+      }
+      #log {
+        white-space: pre-wrap;
+        max-height: 15rem;
+        overflow: auto;
+      }
+
+      /* sticky action bar with the one primary button */
+      #bar {
+        grid-area: bar;
+        position: sticky;
+        bottom: 0;
+        align-self: end;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 1rem;
+        padding-block: 0.75rem 1rem;
+        background: var(--bg);
+        border-top: 1px solid var(--line);
+      }
+      #statusLine {
+        flex-basis: 100%; /* own line above the buttons, full message readable */
+        font-size: 0.85rem;
+        opacity: 0.75;
+      }
+      #statusLine:empty {
+        display: none;
+      }
+      #add {
+        margin-left: auto;
+      }
+      #print {
+        min-width: 10rem;
+        padding: 0.6rem 1.2rem;
+        background: var(--accent);
+        color: Canvas;
+        border-color: transparent;
+        font-weight: 600;
+      }
+      #print:not(:disabled):hover {
+        background: color-mix(in srgb, var(--accent) 85%, CanvasText);
+      }
+
+      /* font picker dialog */
+      #fontDialog,
+      #csvDialog {
+        width: min(60rem, 90vw);
+        border: 1px solid var(--line);
+        border-radius: 0.75rem;
+        background: var(--bg);
+      }
+      #csvDialog {
+        width: min(28rem, 90vw);
+      }
+      #fontDialog form,
+      #csvDialog form {
+        display: grid;
+        gap: 0.5rem;
+      }
+      #csvDialog select {
+        font: inherit;
+        color: inherit;
+        padding: 0.4rem 0.6rem;
+        border: 1px solid var(--line);
+        border-radius: 0.4rem;
+        background: none;
+        min-width: 0;
+      }
+      #csvFrom,
+      #csvTo {
+        width: 5rem;
+      }
+      #fontFilter {
+        flex: 1;
+      }
+      #fonts {
+        max-height: 65vh;
+        overflow: auto;
+        border: 1px solid var(--line);
+      }
+      #fonts label {
+        display: block;
+        padding: 0.25rem 0.5rem;
+        border-bottom: 1px solid var(--line);
+        content-visibility: auto;
+        contain-intrinsic-size: auto 5rem;
+      }
+      #fonts label:has(:checked) {
+        background: color-mix(in srgb, var(--accent) 18%, transparent);
+      }
+      #fonts label[hidden] {
+        display: none;
+      }
+      #fonts small {
+        margin-left: 0.4rem;
+      }
+      #fonts .sample {
+        display: block;
+        font-size: 48px;
+        line-height: 1.3;
+        white-space: nowrap;
+        overflow: hidden;
+      }
+      .sample canvas {
+        height: 0.8em;
+        image-rendering: pixelated;
+        background: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>E1000 PRO <small>label printing over Web Serial</small></h1>
+      <button id="wide" type="button" aria-pressed="false" title="Use the full window width">
+        ⇔ Full width
+      </button>
+      <button id="conn" popovertarget="connMenu">Not connected</button>
+      <div id="connMenu" popover>
+        <button id="connect">Connect</button>
+        <button id="status" disabled>Status</button>
+        <button id="disconnect" disabled>Disconnect</button>
+      </div>
+    </header>
+
+    <figure id="stage">
+      <div id="tape">
+        <div id="vruler" title="Tape height: 12 mm"></div>
+        <canvas id="preview" title="The label as it comes out of the printer"></canvas>
+      </div>
+      <div id="ruler"></div>
+      <span id="dims"></span>
+      <div id="testHelp">
+        <p>Black = prints, grey = outside the printable 8 mm. A correct test label shows:</p>
+        <ul>
+          <li>digits 0–6 (7–9 are grey, outside the printable area)</li>
+          <li>a solid band 8 mm wide</li>
+          <li>8 of 12 staircase steps</li>
+          <li>16 thin comb lines</li>
+        </ul>
+        <p>
+          Grey parts must not print. If more or less prints, the PRINT_DOTS calibration is off:
+          report which digit/step is the last one printed.
+        </p>
+      </div>
+      <span id="error"></span>
+    </figure>
+
+    <main id="controls">
+      <p id="unsupported" hidden>
+        Web Serial needs Chrome/Edge on <code>localhost</code> or HTTPS.
+      </p>
+      <textarea
+        id="text"
+        rows="2"
+        aria-label="Label text"
+        placeholder="Label text (max 2 lines, or one label per line)"
+      >
+ABC</textarea
+      >
+
+      <div class="grid">
+        <span>Font</span>
+        <button id="fontBtn" type="button" aria-haspopup="dialog"></button>
+
+        <span>Height</span>
+        <div class="seg" id="sizes" role="group" aria-label="Text height">
+          <button type="button" data-mm="2">S</button>
+          <button type="button" data-mm="4">M</button>
+          <button type="button" data-mm="6">L</button>
+          <button type="button" data-mm="8">XL</button>
+        </div>
+
+        <span>Direction</span>
+        <div class="seg" id="dir" role="radiogroup" aria-label="Direction">
+          <label><input type="radio" name="dir" checked /> ⟶ Horizontal</label>
+          <label><input id="cross" type="radio" name="dir" /> ↓ Vertical</label>
+        </div>
+
+        <span>Labels</span>
+        <div class="row">
+          <label><input id="perLine" type="checkbox" /> One label per line</label>
+          <label>Copies <input id="copies" type="number" min="1" max="50" value="1" /></label>
+        </div>
+      </div>
+
+      <details>
+        <summary>Advanced</summary>
+        <div class="row">
+          <label><input id="mirror" type="checkbox" checked /> Mirror preview</label>
+          <label><input id="rotate" type="checkbox" checked /> Rotate 90° CW</label>
+          <label><input id="testPattern" type="checkbox" /> Test pattern (calibration)</label>
+        </div>
+        <div class="row">
+          <label
+            >Text height (mm) <input id="zoom" type="number" min="1" max="10" value="2"
+          /></label>
+          <label
+            >padLeft <input id="padleft" type="number" min="0" max="64" placeholder="auto"
+          /></label>
+        </div>
+        <div class="row">
+          <label
+            >Tail hex (after raster)
+            <input id="tail" type="text" placeholder="e.g. 1b 64 02" spellcheck="false"
+          /></label>
+          <label>Listen (s) <input id="listen" type="number" min="0" max="300" value="60" /></label>
+        </div>
+        <div id="info"></div>
+      </details>
+
+      <details id="logDetails">
+        <summary>Log</summary>
+        <div class="row">
+          <button id="logCopy" type="button">Copy log</button>
+          <button id="logClear" type="button">Clear</button>
+        </div>
+        <div id="log"></div>
+      </details>
+    </main>
+
+    <section id="queue">
+      <div class="row">
+        <strong id="queueTitle"></strong>
+        <span class="row">
+          <button id="queueImport" type="button">Import .txt / .csv</button>
+          <input id="importFile" type="file" accept=".txt,.csv,text/plain,text/csv" hidden />
+          <button id="queueClearPrinted" type="button">Clear printed</button>
+          <button id="queueClear" type="button">Clear queue</button>
+        </span>
+      </div>
+      <div id="queueWrap" hidden>
+        <table id="queueTable">
+          <thead>
+            <tr>
+              <th class="num">#</th>
+              <th>Label</th>
+              <th>Font · size</th>
+              <th class="num">Length</th>
+              <th class="num">Size</th>
+              <th>Status</th>
+              <th><span hidden>Remove</span></th>
+            </tr>
+          </thead>
+          <tbody id="queueBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer id="bar">
+      <output id="statusLine"></output>
+      <button id="add" type="button" title="Keep this label in the queue and start the next one">
+        + Add to queue
+      </button>
+      <button id="print" title="⌘/Ctrl+Enter">Connect printer</button>
+    </footer>
+
+    <dialog id="fontDialog">
+      <form method="dialog">
+        <div class="row">
+          <input
+            id="fontFilter"
+            type="search"
+            placeholder="Filter fonts"
+            aria-label="Filter fonts"
+          />
+          <button id="loadFonts" type="button">Load all browser fonts</button>
+          <button>Done</button>
+        </div>
+        <div id="fonts" role="radiogroup" aria-label="Font"></div>
+      </form>
+    </dialog>
+
+    <dialog id="csvDialog">
+      <form method="dialog">
+        <div class="grid">
+          <span>Column</span>
+          <select id="csvCol" aria-label="Column"></select>
+          <span>Header</span>
+          <label><input id="csvHeader" type="checkbox" checked /> First row is header</label>
+          <span title="Row numbers as a spreadsheet shows them">Rows (file row numbers)</span>
+          <div class="row">
+            <label>from <input id="csvFrom" type="number" min="2" /></label>
+            <label>to <input id="csvTo" type="number" min="2" /></label>
+          </div>
+        </div>
+        <output id="csvSummary"></output>
+        <div class="row">
+          <button id="csvImport" value="import">Import</button>
+          <button value="cancel">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
