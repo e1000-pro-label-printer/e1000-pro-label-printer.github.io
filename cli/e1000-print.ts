@@ -94,6 +94,8 @@ async function loadFont(): Promise<((px: number) => string) | undefined> {
         .join(", ")}`
     );
   if (!spec.file || !spec.family) throw new Error(`font "${S.font}" is browser-only`);
+  if (!existsSync(spec.file))
+    throw new Error(`font "${S.font}" needs ${spec.file} (macOS); use --font-file PATH`);
   GlobalFonts.registerFromPath(spec.file, spec.family);
   return (px) => `${spec.weight ?? "normal"} ${px}px "${spec.family}"`;
 }

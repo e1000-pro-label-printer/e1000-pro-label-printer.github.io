@@ -1,2 +1,3 @@
 web/dist/
 package-lock.json
+.openidea/
