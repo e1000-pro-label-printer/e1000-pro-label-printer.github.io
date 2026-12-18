@@ -902,6 +902,10 @@ async function queryStatus(): Promise<string> {
   return st.length ? `${hex(st)} (${describeReply(st)})` : "";
 }
 
+// Analytics beacon (build.ts adds it; absent locally): custom event, no personal data.
+const track = (ev: string, t = "") =>
+  (globalThis as { __da?: { trackEvent(ev: string, t: string): void } }).__da?.trackEvent(ev, t);
+
 btn.connect.onclick = async () => {
   try {
     // 0D28:CCDD = Megahunt MH-DISK/VCP inside the E1000 PRO
@@ -924,6 +928,7 @@ btn.connect.onclick = async () => {
     })();
     setConnected(true);
     log("connected");
+    track("connected", "e1000");
   } catch (e) {
     log(`connect failed: ${(e as Error).message}`);
   }
@@ -1001,6 +1006,7 @@ btn.print.onclick = async () => {
     );
     rx = [];
     await write(job);
+    track("printed", isTest ? "test" : "label");
     // Printed rows stay as history; the editor labels join them (not the calibration pattern).
     const now = Date.now();
     for (const q of sent) q.printedAt = now;
