@@ -5,8 +5,8 @@ hero:
   text: Print labels from a browser or the command line
   tagline: Web Serial demo, CLI and the protocol notes for the 12 mm E1000 PRO handheld printer.
   image:
-    src: /preview.png
-    alt: Web UI preview
+    src: /printer.svg
+    alt: E1000 PRO label printer
   actions:
     - theme: brand
       text: Open the demo
@@ -28,3 +28,5 @@ features:
 This project is experimental and unofficial. It is provided as is, without warranty. Use it at your
 own risk: the author takes no responsibility for any damage to hardware or software.
 :::
+
+![Web UI preview](/preview.png)

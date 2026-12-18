@@ -1,10 +1,10 @@
 # Hardware
 
+<img src="/printer.svg" alt="E1000 PRO front panel: LCD, function keys, d-pad and QWERTY keyboard" width="240" style="float: right; margin: 0 0 16px 24px">
+
 The E1000 PRO is a handheld thermal-transfer label printer with manual cutting: 3.5/6/9/12 mm tapes,
 about 20 mm/s, 180 dpi on paper (203 dpi measured, see [protocol](escpos-findings.md)). The vendor
 catalogue is AIMO; the USB bridge is Megahunt.
-
-<img src="/printer.svg" alt="E1000 PRO front panel: LCD, function keys, d-pad and QWERTY keyboard" width="320">
 
 ![E1000 PRO in "Data Transfer" mode next to test labels printed from this project](/printer-photo.jpg)
 

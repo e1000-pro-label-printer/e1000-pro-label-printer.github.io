@@ -1,5 +1,7 @@
 # E1000 PRO label printer
 
+<img src="src/docs/public/printer.svg" alt="E1000 PRO label printer" width="160" align="right">
+
 Print text labels on the E1000 PRO handheld label printer (12 mm tape, USB serial) from a browser or
 the command line.
 
@@ -10,7 +12,7 @@ Serial) · **[Docs](https://e1000-pro-label-printer.github.io/)**
 
 ![Web UI preview](src/docs/public/preview.png)
 
-> **Power-cycle the printer after every run.** The firmware freezes once it has printed everything it
+> **‼️ Power-cycle the printer after every run.** The firmware freezes once it has printed everything it
 > received. Send all labels of a run in one write (the tools do), then hold the power button to
 > switch off and on again. Unofficial and experimental, tested on firmware `V0.2.4` only.
 
