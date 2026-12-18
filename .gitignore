@@ -3,3 +3,4 @@ src/web/dist/
 *.bin
 src/docs/.vitepress/dist/
 src/docs/.vitepress/cache/
+src/docs/public/demo/

@@ -1,0 +1,22 @@
+.theme-switch {
+  display: inline-flex;
+  margin-left: 12px;
+  padding: 2px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 999px;
+}
+.theme-switch button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: var(--vp-c-text-2);
+}
+.theme-switch button:hover {
+  color: var(--vp-c-text-1);
+}
+.theme-switch button[aria-pressed="true"] {
+  background: var(--vp-c-default-soft);
+  color: var(--vp-c-brand-1);
+}

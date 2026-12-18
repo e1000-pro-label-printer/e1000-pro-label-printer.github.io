@@ -5,6 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>E1000 PRO — label printing</title>
     <link rel="icon" href="data:," />
+    <script>
+      // follow the theme chosen in the docs (same origin); "auto" keeps the system setting
+      try {
+        const t = localStorage.getItem("e1000-theme");
+        if (t === "light" || t === "dark") document.documentElement.style.colorScheme = t;
+      } catch {}
+    </script>
     <style>
       :root {
         color-scheme: light dark;

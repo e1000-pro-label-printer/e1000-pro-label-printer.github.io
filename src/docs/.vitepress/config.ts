@@ -5,9 +5,33 @@ export default defineConfig({
   description:
     "Print labels on the E1000 PRO from a browser or the command line, plus the protocol notes.",
   cleanUrls: true,
-  // /demo/ is the web UI, copied in by `npm run build:site` (it does not exist in `docs:dev`).
+  // The default light/dark button is replaced by theme/ThemeSwitch.ts (system / light / dark).
+  appearance: false,
+  head: [
+    [
+      "script",
+      {},
+      `try{var t=localStorage.getItem("e1000-theme")||"auto";document.documentElement.classList.toggle("dark",t==="dark"||(t==="auto"&&matchMedia("(prefers-color-scheme: dark)").matches))}catch(e){}`,
+    ],
+  ],
+  // /demo/ is the web UI, built by `npm run build:site` (and into public/demo by `docs:dev`).
   ignoreDeadLinks: [/^\/demo/],
+  vite: {
+    plugins: [
+      {
+        // dev only: the demo (built into public/demo by `docs:dev`) is a static page, not a VitePress route
+        name: "demo-index",
+        configureServer(server) {
+          server.middlewares.use((req, _res, next) => {
+            if (req.url === "/demo" || req.url === "/demo/") req.url = "/demo/index.html";
+            next();
+          });
+        },
+      },
+    ],
+  },
   themeConfig: {
+    search: { provider: "local" },
     nav: [
       { text: "Demo", link: "/demo/", target: "_self" },
       { text: "CLI", link: "/cli" },

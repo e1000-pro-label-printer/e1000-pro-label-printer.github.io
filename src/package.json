@@ -9,7 +9,7 @@
   },
   "scripts": {
     "build": "node web/build.ts",
-    "docs:dev": "vitepress dev docs",
+    "docs:dev": "node web/build.ts docs/public/demo && vitepress dev docs --port 8788",
     "build:site": "vitepress build docs && node web/build.ts docs/.vitepress/dist/demo",
     "serve": "npm run build && node web/serve.ts",
     "test": "node --test",
