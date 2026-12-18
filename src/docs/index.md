@@ -25,8 +25,9 @@ features:
 ---
 
 ::: warning Disclaimer
-This project is experimental and unofficial. It is provided as is, without warranty. Use it at your
-own risk: the author takes no responsibility for any damage to hardware or software.
+This project is experimental and unofficial, tested only on macOS so far. It is provided as is,
+without warranty. Use it at your own risk: the author takes no responsibility for any damage to
+hardware or software.
 :::
 
 ![Web UI preview](/preview.png)

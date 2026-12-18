@@ -14,7 +14,8 @@ Serial) · **[Docs](https://e1000-pro-label-printer.github.io/)**
 
 > **‼️ Power-cycle the printer after every run.** The firmware freezes once it has printed everything it
 > received. Send all labels of a run in one write (the tools do), then hold the power button to
-> switch off and on again. Unofficial and experimental, tested on firmware `V0.2.4` only.
+> switch off and on again. Unofficial and experimental, tested only on macOS and firmware `V0.2.4` so
+> far.
 
 ## Command line
 
