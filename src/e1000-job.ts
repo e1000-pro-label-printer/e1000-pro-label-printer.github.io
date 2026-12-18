@@ -392,13 +392,8 @@ export function batchPayload(
   return out;
 }
 
-/**
- * Parse CSV text into rows of cells. The delimiter (`,` `;` or tab) is the one that occurs most
- * often outside quotes in the first line. Handles RFC 4180 quoting (`""` escape, delimiters and
- * newlines inside quotes), CRLF/LF and a leading BOM; a trailing empty line is dropped.
- */
-export function parseCsv(text: string): string[][] {
-  const s = text.replace(/^\uFEFF/, "");
+/** Most frequent of `,` `;` tab outside quotes in the first line; `,` on a tie. */
+function csvDelimiter(s: string): string {
   const counts: Record<string, number> = { ",": 0, ";": 0, "\t": 0 };
   let inQ = false;
   for (const ch of s) {
@@ -406,11 +401,21 @@ export function parseCsv(text: string): string[][] {
     else if (!inQ && ch === "\n") break;
     else if (!inQ && ch in counts) counts[ch]++;
   }
-  const delim = ([";", "\t"] as const).reduce((a, b) => (counts[b] > counts[a] ? b : a), ",");
+  return ([";", "\t"] as const).reduce((a, b) => (counts[b] > counts[a] ? b : a), ",");
+}
+
+/**
+ * Parse CSV text into rows of cells. The delimiter (`,` `;` or tab) is the one that occurs most
+ * often outside quotes in the first line. Handles RFC 4180 quoting (`""` escape, delimiters and
+ * newlines inside quotes), CRLF/LF and a leading BOM; a trailing empty line is dropped.
+ */
+export function parseCsv(text: string): string[][] {
+  const s = text.replace(/^\uFEFF/, "");
+  const delim = csvDelimiter(s);
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = "";
-  inQ = false;
+  let inQ = false;
   for (let i = 0; i < s.length; i++) {
     const ch = s[i];
     if (inQ) {

@@ -29,7 +29,7 @@ hardware at the time of the review; later experiments are in [freeze-research.md
 
 Field notes from reverse engineering a **E1000 PRO** thermal label printer
 (manufactured by AIMO, USB bridge by Megahunt) on macOS, ending in a working
-Node.js/Bun script that prints text onto 12 mm tape via a `GS v 0` raster.
+Node.js script that prints text onto 12 mm tape via a `GS v 0` raster.
 
 > **Status:** verified on real hardware, firmware `V0.2.4`.
 > These findings come from trial and error — most "standard" ESC/POS and TSPL
@@ -482,10 +482,6 @@ node e1000-print.mjs "ABC" --port /dev/tty.usbmodemXXXX --padleft 10
 | `--port PATH` | serial port (default `/dev/tty.usbmodemXXXXXXXXXXXX1`)    |
 | `--out FILE`  | where to save the `.bin` job (default `e1000_<TEXT>.bin`) |
 
-Bun works the same way (`bun e1000-print.mjs "ABC" --zoom 6 --font arial-bold`) — the
-script only uses `node:` modules, `serialport` and `@napi-rs/canvas`, which Bun loads
-through its Node compatibility layer.
-
 ---
 
 ## Code
@@ -496,7 +492,7 @@ through its Node compatibility layer.
 > `src/e1000-job.ts`.
 
 <details>
-<summary><b>e1000-print.mjs</b> — the complete Node.js/Bun script (click to expand)</summary>
+<summary><b>e1000-print.mjs</b> — the complete Node.js script (click to expand)</summary>
 
 ```js
 #!/usr/bin/env node
@@ -819,5 +815,5 @@ console.log("done — power-cycle the printer after printing (FW bug).");
 ## License
 
 The findings in this document are free to use. The code of this repository is licensed under
-GPL-3.0-only, see [LICENSE](../LICENSE). ESC/POS is a registered trademark of Seiko Epson.
+GPL-3.0-only, see [LICENSE](https://github.com/e1000-pro-label-printer/e1000-pro-label-printer.github.io/blob/main/LICENSE). ESC/POS is a registered trademark of Seiko Epson.
 Everything here came from simple reverse engineering of hardware we own, for interoperability.

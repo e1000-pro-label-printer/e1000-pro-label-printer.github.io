@@ -1,4 +1,4 @@
-// Static server for the built E1000 page (web/dist). Node only, no Bun APIs.
+// Static server for the built E1000 page (web/dist). Node only.
 // Usage: node web/serve.ts [--port 8787]   (or PORT=8787)
 
 import { readFile } from "node:fs/promises";

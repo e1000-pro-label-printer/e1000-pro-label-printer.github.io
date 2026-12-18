@@ -1,3 +1,5 @@
 node_modules/
-web/dist/
+src/web/dist/
 *.bin
+src/docs/.vitepress/dist/
+src/docs/.vitepress/cache/

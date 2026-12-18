@@ -2,21 +2,20 @@
 
 `cli/e1000-print.ts` renders text to a 1-bit raster, builds the ESC/POS job and either prints it
 over the USB serial port or only shows a preview. The web page
-([open it](https://lukasmega.github.io/e1000-pro-label-printer/)) generates these commands for you
+([open it](https://e1000-pro-label-printer.github.io/demo/)) generates these commands for you
 in its "CLI command" panel.
 
 ## Install
 
 ```sh
-git clone https://github.com/lukasMega/e1000-pro-label-printer.git
-cd e1000-pro-label-printer
+git clone https://github.com/e1000-pro-label-printer/e1000-pro-label-printer.github.io.git
+cd e1000-pro-label-printer.github.io/src
 npm install
 ```
 
 - Node.js 24 or newer (the scripts are TypeScript run directly by Node).
 - `@napi-rs/canvas` (TrueType fonts) and `serialport` are native packages. `npm install` downloads
   prebuilt binaries for the usual platforms; if there is none for yours, a build toolchain is needed.
-- Bun is not needed to print, only to build the web page (`npm run build`).
 
 ## Usage
 

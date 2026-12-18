@@ -12,6 +12,6 @@
     "noUnusedParameters": true,
     "types": ["node"]
   },
-  "include": ["src", "cli", "web"],
-  "exclude": ["web/dist"]
+  "include": ["."],
+  "exclude": ["node_modules", "web/dist"]
 }

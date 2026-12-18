@@ -38,8 +38,8 @@ import {
   SYSTEM_FONTS,
   type Label,
   type Settings,
-} from "../src/e1000-job.ts";
-import { findPort } from "../src/find-port.ts";
+} from "../e1000-job.ts";
+import { findPort } from "../find-port.ts";
 
 const USAGE =
   'usage: node cli/e1000-print.ts [options] [--] "TEXT" ["TEXT" ...]\n' +

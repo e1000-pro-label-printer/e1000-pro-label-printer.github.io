@@ -1,0 +1,78 @@
+[settings]
+quiet = true
+
+[tools]
+node = "24"
+
+[tasks.doctor]
+description = "Check that node, npm and installed dependencies are ready"
+run = '''
+fail=0
+for t in node npm; do
+  if command -v "$t" >/dev/null 2>&1; then echo "ok   $t $("$t" --version)"; else echo "MISSING $t (run: mise install)"; fail=1; fi
+done
+node -e 'process.exit(parseInt(process.versions.node) >= 24 ? 0 : 1)' || { echo "FAIL node >= 24 required (package.json engines)"; fail=1; }
+for b in tsc oxlint oxfmt; do
+  if [ -x "node_modules/.bin/$b" ]; then echo "ok   $b $(node_modules/.bin/$b --version | head -1)"; else echo "MISSING $b (run: mise run install)"; fail=1; fi
+done
+exit $fail
+'''
+
+[tasks.install]
+description = "Install npm dependencies (npm ci)"
+run = "npm ci"
+
+[tasks.build]
+description = "Build the web page into web/dist"
+depends = ["doctor"]
+run = "npm run build"
+
+[tasks.docs]
+description = "Run the VitePress docs dev server (the /demo/ page is only in build:site)"
+depends = ["doctor"]
+run = "npm run docs:dev"
+
+[tasks.site]
+description = "Build docs + demo into docs/.vitepress/dist (the GitHub Pages site)"
+depends = ["doctor"]
+run = "npm run build:site"
+
+[tasks.serve]
+description = "Build the web page and serve it on http://localhost:8787"
+depends = ["doctor"]
+run = "npm run serve"
+
+[tasks.test]
+description = "Run unit tests (node:test)"
+depends = ["doctor"]
+run = "npm test"
+
+[tasks.typecheck]
+description = "Type-check with tsc (TypeScript 7)"
+depends = ["doctor"]
+run = "npm run typecheck"
+
+[tasks.lint]
+description = "Lint with oxlint"
+depends = ["doctor"]
+run = "npm run lint"
+
+[tasks.format]
+description = "Format with oxfmt"
+depends = ["doctor"]
+run = "npm run format"
+
+[tasks.format-check]
+description = "Check formatting with oxfmt"
+depends = ["doctor"]
+run = "npm run format:check"
+
+[tasks.check]
+description = "Typecheck + lint + format check"
+depends = ["typecheck", "lint", "format-check"]
+run = "echo '✔ check'"
+
+[tasks.print]
+description = "Print a label (usage: mise run print -- \"TEXT\" [options])"
+depends = ["doctor"]
+run = "npm run print -- \"$@\""

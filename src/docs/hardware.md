@@ -160,7 +160,7 @@ these findings were not independently verified at that time (later hardware expe
 ## Usage
 
 The shared core (layout, calibration, ESC/POS job) is in `src/e1000-job.ts`; the CLI and the
-web page both use it. The code runs on Node 24 (and in Bun, without Bun APIs). Protocol and
+web page both use it. The code runs on Node 24. Protocol and
 calibration: [escpos-findings.md](escpos-findings.md). Command line reference: [cli.md](cli.md).
 
 Warning: the firmware reportedly freezes after printing; power-cycle the printer after every

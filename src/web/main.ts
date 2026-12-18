@@ -25,7 +25,7 @@ import {
   SYSTEM_FONTS,
   type Job,
   type Settings,
-} from "../src/e1000-job.ts";
+} from "../e1000-job.ts";
 
 // Minimal Web Serial typings (not in TypeScript's DOM lib).
 interface WebSerialPort {
@@ -336,18 +336,16 @@ function saveQueue() {
   // history must not grow forever: keep the newest MAX_HISTORY printed rows, never drop pending ones
   let drop = queue.filter((q) => q.printedAt).length - MAX_HISTORY;
   queue = queue.filter((q) => !q.printedAt || drop-- <= 0);
-  const stored = queue.map(
-    (q): StoredQueued => ({
-      text: q.text,
-      desc: q.desc,
-      printedAt: q.printedAt,
-      cmdHash: q.cmd && settingsToHash(q.cmd),
-      padLeft: q.padLeft,
-      w: q.raster.widthPx,
-      h: q.raster.heightPx,
-      job: b64(q.job),
-    })
-  );
+  const stored = queue.map((q): StoredQueued => ({
+    text: q.text,
+    desc: q.desc,
+    printedAt: q.printedAt,
+    cmdHash: q.cmd && settingsToHash(q.cmd),
+    padLeft: q.padLeft,
+    w: q.raster.widthPx,
+    h: q.raster.heightPx,
+    job: b64(q.job),
+  }));
   try {
     localStorage.setItem(QUEUE_KEY, JSON.stringify(stored));
   } catch (e) {
@@ -591,7 +589,10 @@ function updateCli() {
   };
   if (!testEl.checked) {
     let old = 0;
-    for (const q of pending()) q.cmd ? add(q.cmd) : old++;
+    for (const q of pending()) {
+      if (q.cmd) add(q.cmd);
+      else old++;
+    }
     if (old)
       notes.push(`${old} queued label(s) were saved by an older version and have no CLI command.`);
   }
@@ -938,6 +939,29 @@ btn.status.onclick = async () => {
   }
 };
 
+// After the write: listen for replies, then check whether the printer still answers.
+async function listenAfterPrint(listen: number, jobs: number) {
+  canvasEl.classList.add("feed");
+  for (let s = listen; s > 0; s--) {
+    btn.print.textContent = `Listening… ${s} s`;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  canvasEl.classList.remove("feed");
+  const got = Uint8Array.from(rx);
+  log(
+    got.length
+      ? `received after job: ${got.length} B ${hex(got)} (${describeReply(got)})`
+      : `received after job: nothing in ${listen} s`,
+    true
+  );
+  const after = await queryStatus();
+  log(
+    after
+      ? `status after print: ${after}, printer still answers`
+      : `printed ${jobs} job(s); printer frozen as expected, power-cycle it before the next print`
+  );
+}
+
 // Keeps the user activation that requestPort() needs.
 btn.print.onclick = async () => {
   if (!port) return btn.connect.click();
@@ -997,25 +1021,7 @@ btn.print.onclick = async () => {
     log(
       `sent ${jobs} job(s), ${job.length} B in ${((performance.now() - t0) / 1000).toFixed(3)} s, header ${hex(job.subarray(0, 12))}, tail ${tail.length ? hex(tail) : "(none)"}`
     );
-    canvasEl.classList.add("feed");
-    for (let s = listen; s > 0; s--) {
-      btn.print.textContent = `Listening… ${s} s`;
-      await new Promise((r) => setTimeout(r, 1000));
-    }
-    canvasEl.classList.remove("feed");
-    const got = Uint8Array.from(rx);
-    log(
-      got.length
-        ? `received after job: ${got.length} B ${hex(got)} (${describeReply(got)})`
-        : `received after job: nothing in ${listen} s`,
-      true
-    );
-    const after = await queryStatus();
-    log(
-      after
-        ? `status after print: ${after}, printer still answers`
-        : `printed ${jobs} job(s); printer frozen as expected, power-cycle it before the next print`
-    );
+    await listenAfterPrint(listen, jobs);
   } catch (e) {
     log(`print failed: ${(e as Error).message}`);
   } finally {

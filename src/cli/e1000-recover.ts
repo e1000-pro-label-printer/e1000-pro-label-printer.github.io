@@ -8,8 +8,8 @@
 
 import { setTimeout as sleep } from "node:timers/promises";
 import { SerialPort } from "serialport";
-import { describeReply, hex, STATUS_QUERY } from "../src/e1000-job.ts";
-import { findPort } from "../src/find-port.ts";
+import { describeReply, hex, STATUS_QUERY } from "../e1000-job.ts";
+import { findPort } from "../find-port.ts";
 
 const args = process.argv.slice(2);
 const opt = (n: string) => {

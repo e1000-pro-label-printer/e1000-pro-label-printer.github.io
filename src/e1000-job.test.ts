@@ -1,4 +1,4 @@
-// Run: npm test   (node:test, no Bun APIs)
+// Run: npm test   (node:test)
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";

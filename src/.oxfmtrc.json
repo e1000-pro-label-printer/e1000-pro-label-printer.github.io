@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "semi": true,
+  "singleQuote": false,
+  "printWidth": 100,
+  "trailingComma": "es5",
+  "sortPackageJson": false,
+  "ignorePatterns": ["web/dist/", "package-lock.json"]
+}
