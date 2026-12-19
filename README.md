@@ -1,6 +1,6 @@
-# E1000 PRO label printer
-
 <img src="src/docs/public/printer.svg" alt="E1000 PRO label printer" width="160" align="right">
+
+# E1000 PRO label printer
 
 Print text labels on the E1000 PRO handheld label printer (12 mm tape, USB serial) from a browser or
 the command line.
