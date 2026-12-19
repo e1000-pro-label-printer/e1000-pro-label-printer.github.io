@@ -959,17 +959,40 @@ async function listenAfterPrint(listen: number, jobs: number) {
   );
 }
 
+// Snapshot of what the print button sends (the editor can change during the awaits); the returned
+// function records it after the write. Printed rows stay as history; the editor labels join them
+// (not the calibration pattern).
+function snapshotPrinted(): () => void {
+  const isTest = testEl.checked;
+  const sentBatch = isTest ? [] : batch;
+  const sentTexts = texts;
+  const sentCmds = editorSet && !isTest ? rowCmds(editorSet) : [];
+  const desc = describeSettings();
+  const sent = isTest ? [] : pending();
+  return () => {
+    track("printed", isTest ? "test" : "label");
+    const now = Date.now();
+    for (const q of sent) q.printedAt = now;
+    queue.push(
+      ...sentBatch.map((j, i) => ({
+        ...j,
+        text: sentTexts[i] ?? "",
+        desc,
+        cmd: sentCmds[i],
+        printedAt: now,
+      }))
+    );
+    saveQueue();
+    showQueue();
+    draw();
+  };
+}
+
 // Keeps the user activation that requestPort() needs.
 btn.print.onclick = async () => {
   if (!port) return btn.connect.click();
   const all = allJobs();
-  // snapshots: the editor can change during the awaits
-  const sentBatch = batch;
-  const sentTexts = texts;
-  const sentCmds = editorSet && !testEl.checked ? rowCmds(editorSet) : [];
-  const isTest = testEl.checked;
-  const desc = describeSettings();
-  const sent = isTest ? [] : pending();
+  const recordPrinted = snapshotPrinted();
   if (!all.length || errorEl.textContent)
     return log("nothing to print, fix the settings error first");
   let tail: Uint8Array;
@@ -998,24 +1021,7 @@ btn.print.onclick = async () => {
     );
     rx = [];
     await write(job);
-    track("printed", isTest ? "test" : "label");
-    // Printed rows stay as history; the editor labels join them (not the calibration pattern).
-    const now = Date.now();
-    for (const q of sent) q.printedAt = now;
-    if (!isTest) {
-      queue.push(
-        ...sentBatch.map((j, i) => ({
-          ...j,
-          text: sentTexts[i] ?? "",
-          desc,
-          cmd: sentCmds[i],
-          printedAt: now,
-        }))
-      );
-    }
-    saveQueue();
-    showQueue();
-    draw();
+    recordPrinted();
     log(
       `sent ${jobs} job(s), ${job.length} B in ${((performance.now() - t0) / 1000).toFixed(3)} s, header ${hex(job.subarray(0, 12))}, tail ${tail.length ? hex(tail) : "(none)"}`
     );
