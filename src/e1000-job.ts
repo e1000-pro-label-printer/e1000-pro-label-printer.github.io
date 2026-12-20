@@ -338,6 +338,26 @@ export function describeReply(b: Uint8Array): string {
   return "unknown";
 }
 
+/** Blank raster rows for a gap of `mm` at 203 dpi. */
+export const feedRows = (mm: number) => Math.round((mm * 203) / 25.4);
+
+/**
+ * Appends `mm` of blank raster rows inside the GS v 0 block (as e1000_usb.py does) and patches the
+ * 16-bit height in the header. Returns `job` itself for 0 mm.
+ */
+export function addFeed(job: Uint8Array, mm: number): Uint8Array {
+  const rows = feedRows(mm);
+  if (!rows) return job;
+  const wb = job[8] | (job[9] << 8);
+  const h = (job[10] | (job[11] << 8)) + rows;
+  if (h > MAX_ROWS) throw new Error(`gap ${mm} mm too large for GS v 0 height`);
+  const out = new Uint8Array(job.length + rows * wb);
+  out.set(job);
+  out[10] = h & 0xff;
+  out[11] = h >> 8;
+  return out;
+}
+
 /**
  * All jobs back to back for one write: each label `copies` times, `tail` after every job.
  * The printer handles everything that reaches its buffer before it freezes (freeze-research.md).
@@ -450,7 +470,7 @@ export const OPTIONS: Record<OptName, OptionSpec> = {
   padleft: { type: "int", def: undefined, min: 0, must: "an integer >= 0", gen: true },
   "test-pattern": { type: "flag", def: false, gen: true },
   copies: { type: "int", def: 1, min: 1, must: "a positive integer", gen: true },
-  "feed-mm": { type: "number", def: 0, min: 0, must: "mm >= 0", gen: true },
+  "feed-mm": { type: "number", def: 5, min: 0, must: "mm >= 0", gen: true },
   tail: { type: "string", def: "", check: parseHex, gen: true },
   listen: { type: "number", def: 60, min: 0, must: "seconds >= 0", gen: true },
   poll: { type: "number", def: 0, min: 0, must: "ms >= 0", gen: false },

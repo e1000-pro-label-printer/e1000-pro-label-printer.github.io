@@ -3,11 +3,13 @@
 
 import { type LabelBitmap } from "@mbtech-nl/bitmap";
 import {
+  addFeed,
   batchPayload,
   buildJob,
   buildTestJob,
   defaultSettings,
   describeReply,
+  feedRows,
   GLYPH_H,
   hashToSettings,
   hex,
@@ -69,6 +71,7 @@ const testEl = $<HTMLInputElement>("testPattern"); // not persisted
 const tailEl = $<HTMLInputElement>("tail"); // not persisted, freeze experiments only
 const listenEl = $<HTMLInputElement>("listen");
 const perLineEl = $<HTMLInputElement>("perLine");
+const feedEl = $<HTMLInputElement>("feed"); // not persisted, like copies
 const copiesEl = $<HTMLInputElement>("copies"); // not persisted: no accidental reprints
 const btn = {
   connect: $<HTMLButtonElement>("connect"),
@@ -168,6 +171,7 @@ if (location.hash.length > 1) {
     perLineEl.checked = !s.stack;
     mirrorEl.checked = !!ui.mirror;
     rotateEl.checked = !!ui.rotate;
+    feedEl.value = String(s["feed-mm"]);
     wantFont = s.font;
   } catch (e) {
     console.warn(`ignoring the settings in the link: ${(e as Error).message}`);
@@ -331,6 +335,8 @@ const log = (msg: string, quiet = false) => {
 $("logCopy").onclick = () => void navigator.clipboard.writeText(logEl.textContent ?? "");
 $("logClear").onclick = () => (logEl.textContent = "");
 
+// empty or bad field: 0, no gap
+const feedMm = () => Math.max(0, Number(feedEl.value) || 0);
 const copyCount = () => Math.max(1, Math.floor(Number(copiesEl.value)) || 1);
 const fmtBytes = (n: number) => (n < 1000 ? `${n} B` : `${(n / 1000).toFixed(1)} kB`);
 
@@ -615,6 +621,7 @@ function updateCli() {
       settingsToCommand({
         ...g,
         copies: copyCount(),
+        "feed-mm": feedMm(),
         tail,
         listen: Math.max(0, Number(listenEl.value) || 0),
       }),
@@ -759,6 +766,7 @@ function paint(
       }
 }
 
+let shownRows = 0; // rows in the preview canvas: raster + gap
 function draw() {
   updatePrint();
   updateCli();
@@ -770,7 +778,8 @@ function draw() {
   } catch {
     // invalid tail is reported on print
   }
-  const total = (all.reduce((n, j) => n + j.job.length, 0) + all.length * tailLen) * copies;
+  const total =
+    (all.reduce((n, j) => n + addFeed(j.job, feedMm()).length, 0) + all.length * tailLen) * copies;
   const summary = `batch ${all.length} label(s) × ${copies} = ${all.length * copies} job(s), ${total} B`;
   if (!current) {
     infoEl.textContent = all.length ? summary : "";
@@ -778,10 +787,17 @@ function draw() {
     canvasEl.width = canvasEl.height = 0;
     return;
   }
-  const { raster, job, padLeft } = current;
+  const { job, padLeft } = current;
+  // preview shows the gap too: blank rows after the raster, as addFeed appends them
+  const rows = feedRows(feedMm());
+  const wb = Math.ceil(current.raster.widthPx / 8);
+  const data = new Uint8Array(current.raster.data.length + rows * wb);
+  data.set(current.raster.data);
+  const raster = { ...current.raster, heightPx: current.raster.heightPx + rows, data };
+  shownRows = raster.heightPx;
   infoEl.textContent =
-    `bitmap ${raster.widthPx}×${raster.heightPx} px = ` +
-    `${(raster.widthPx / 8).toFixed(1)}×${(raster.heightPx / 8).toFixed(1)} mm, ` +
+    `bitmap ${current.raster.widthPx}×${current.raster.heightPx} px = ` +
+    `${(current.raster.widthPx / 8).toFixed(1)}×${(current.raster.heightPx / 8).toFixed(1)} mm, ` +
     `padLeft ${padLeft}, job ${job.length} B, header ${hex(job.subarray(0, 12))}; ${summary}`;
   $("dims").textContent =
     `12 × ${(raster.heightPx / 8).toFixed(1)} mm` +
@@ -811,7 +827,7 @@ function fit() {
   canvasEl.style.width = `${w}px`;
   canvasEl.style.height = `${h}px`;
   $("ruler").style.width = `${w}px`;
-  $("ruler").style.setProperty("--mm", `${w / (current.raster.heightPx / 8)}px`);
+  $("ruler").style.setProperty("--mm", `${w / (shownRows / 8)}px`);
   $("vruler").style.setProperty("--mm", `${h / 12}px`); // rotated: canvas height = 96 dots = 12 mm tape
 }
 window.addEventListener("resize", fit);
@@ -846,7 +862,7 @@ markSize();
 
 for (const el of [textEl, fontsEl, zoomEl, $("dir"), padEl, testEl, perLineEl])
   el.addEventListener("input", () => void rebuild());
-for (const el of [mirrorEl, rotateEl, copiesEl, tailEl, listenEl])
+for (const el of [mirrorEl, rotateEl, copiesEl, feedEl, tailEl, listenEl])
   el.addEventListener("input", draw);
 for (const el of [mirrorEl, rotateEl]) el.addEventListener("input", showQueue);
 showQueue();
@@ -1015,7 +1031,7 @@ btn.print.onclick = async () => {
     // it has printed everything that arrived before the print ended (freeze-research.md).
     const jobs = all.length * copies;
     const job = batchPayload(
-      all.map((j) => j.job),
+      all.map((j) => addFeed(j.job, feedMm())),
       copies,
       tail
     );

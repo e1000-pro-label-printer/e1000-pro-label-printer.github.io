@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { type LabelBitmap } from "@mbtech-nl/bitmap";
 import {
   argsToSettings,
+  addFeed,
   batchPayload,
   buildLabels,
   buildJob,
@@ -293,6 +294,25 @@ test("argsToSettings: defaults, values, flags, texts", () => {
   assert.equal(s.padleft, 0);
   assert.equal(s["feed-mm"], 1.5);
   assert.equal(s.listen, 60);
+});
+
+test("addFeed: appends blank rows, patches the header height, 0 mm is a no-op", () => {
+  const job = buildTestJob().job;
+  const wb = job[8] | (job[9] << 8);
+  const h = job[10] | (job[11] << 8);
+  assert.equal(addFeed(job, 0), job);
+  const out = addFeed(job, 5); // 5 mm = 40 rows at 203 dpi
+  assert.equal(out.length, job.length + 40 * wb);
+  assert.equal(out[10] | (out[11] << 8), h + 40);
+  assert.deepEqual(out.subarray(0, job.length).subarray(12), job.subarray(12));
+  assert.ok(out.subarray(job.length).every((b) => b === 0));
+  assert.throws(() => addFeed(job, 100000), /too large/);
+});
+
+test("feed-mm defaults to 5 and is only printed in commands when it differs", () => {
+  assert.equal(defaultSettings()["feed-mm"], 5);
+  assert.deepEqual(settingsToArgs({ ...defaultSettings(), "feed-mm": 0 }), ["--feed-mm", "0"]);
+  assert.deepEqual(settingsToArgs({ ...defaultSettings(), "feed-mm": 5 }), []);
 });
 
 test("argsToSettings: a lone -- makes everything after it text", () => {

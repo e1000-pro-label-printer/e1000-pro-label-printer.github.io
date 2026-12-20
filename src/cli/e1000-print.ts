@@ -25,6 +25,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { SerialPort } from "serialport";
 import {
   argsToSettings,
+  addFeed,
   batchPayload,
   buildLabels,
   describeReply,
@@ -117,20 +118,9 @@ try {
   process.exit(1);
 }
 // One write for the whole batch; tail after every job (freeze-research.md).
-// --feed-mm: blank raster rows appended inside each GS v 0 (as e1000_usb.py does), header height patched
-const feedRows = Math.round((FEED_MM * 203) / 25.4);
-const withFeed = (j: Uint8Array) => {
-  if (!feedRows) return j;
-  const out = new Uint8Array(j.length + feedRows * 12);
-  out.set(j);
-  const h = (j[10] | (j[11] << 8)) + feedRows;
-  if (h > 0xffff) throw new Error("--feed-mm too large for GS v 0 height");
-  out[10] = h & 0xff;
-  out[11] = h >> 8;
-  return out;
-};
+// --feed-mm: blank raster rows appended inside each GS v 0 (addFeed)
 const job = batchPayload(
-  built.map((b) => withFeed(b.job)),
+  built.map((b) => addFeed(b.job, FEED_MM)),
   COPIES,
   TAIL
 );

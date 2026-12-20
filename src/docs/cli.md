@@ -57,7 +57,7 @@ node cli/e1000-print.ts -- "-- END --"                        # text that starts
 | `--padleft N`        | auto      | Start column across the tape (integer >= 0). Default centres the text on column 34                            |
 | `--test-pattern`     | off       | Print the calibration label; texts are ignored                                                                |
 | `--copies N`         | `1`       | Repeat every label N times                                                                                    |
-| `--feed-mm MM`       | `0`       | Blank rows (mm, >= 0) appended to every label                                                                 |
+| `--feed-mm MM`       | `5`       | Blank gap (mm, >= 0) appended to every label, so batch labels do not touch; `0` for none                      |
 | `--tail HEX`         |           | Extra bytes after every job, e.g. `"1b 64 02"`, for freeze experiments. `1F 11 33` and `1F 11 46` are refused |
 | `--listen SEC`       | `60`      | How long to listen for replies after sending                                                                  |
 | `--poll MS`          | `0`       | Send a status query every MS ms while listening (0 = off)                                                     |
