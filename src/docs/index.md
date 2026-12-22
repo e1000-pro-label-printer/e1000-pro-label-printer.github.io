@@ -32,6 +32,8 @@ hardware or software.
 
 ![Web UI preview](/preview.png)
 
+<small class="last-updated">Last updated: 22 Dec 2026</small>
+
 <style>
 /* Keep the animated printer illustration clear at desktop and mobile sizes. */
 .VPHero .image-container { width: min(560px, 90vw); height: auto; transform: none; }
@@ -39,5 +41,6 @@ hardware or software.
 .VPHero .actions .action:first-child .VPButton { min-height: 52px; padding: 0 24px; font-size: 16px; font-weight: 650; }
 .VPHero .actions { gap: 14px; }
 .VPFeature { border-radius: 14px; }
+.last-updated { display: block; margin-top: 1.5rem; color: var(--vp-c-text-2); font-size: 0.65rem; }
 @media (max-width: 959px) { .VPHero .image { margin: 0 0 32px; } }
 </style>
