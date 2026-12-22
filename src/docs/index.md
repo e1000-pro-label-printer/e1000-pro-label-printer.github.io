@@ -5,7 +5,7 @@ hero:
   text: Make a label. Print it from your browser or the command line.
   tagline: A browser based label editor, command line tools, and protocol notes for the 12 mm E1000 PRO handheld printer.
   image:
-    src: /printing-animation.svg?v=13
+    src: /printing-animation.svg?v=14
     alt: "E1000 PRO printer feeding out a label"
   actions:
     - theme: brand

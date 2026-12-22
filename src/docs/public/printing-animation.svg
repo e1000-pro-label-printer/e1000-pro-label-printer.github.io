@@ -213,11 +213,13 @@
 </g>
 <!-- The label stays by the outlet, then shrinks and fades away. -->
 <g opacity="0">
-<g>
+<g transform="translate(320 -130)">
+<g transform="translate(-365 -20)">
 <rect x="330" y="-80" width="70" height="200" rx="3" fill="#fff"/>
 <text x="365" y="-35" text-anchor="middle" fill="#171717" font-family="ui-monospace,monospace" font-size="19" font-weight="700">ABC</text>
 <path d="M343 -15v55m6-55v55m5-55v55m9-55v55m5-55v55m9-55v55m5-55v55" stroke="#171717" stroke-width="3"/>
-<animateTransform attributeName="transform" type="matrix" values="1 0 0 1 -45 -150;1 0 0 1 -45 -150;.02 0 0 .02 312.7 -130.4;.02 0 0 .02 312.7 -130.4" keyTimes="0;.46;.56;1" dur="5.4s" repeatCount="indefinite"/>
+</g>
+<animateTransform attributeName="transform" type="scale" additive="sum" values="1;1;.02;.02" keyTimes="0;.46;.56;1" dur="5.4s" repeatCount="indefinite"/>
 </g>
 <animate attributeName="opacity" values="0;0;1;0;0" keyTimes="0;.459;.46;.56;1" dur="5.4s" repeatCount="indefinite"/>
 </g>
