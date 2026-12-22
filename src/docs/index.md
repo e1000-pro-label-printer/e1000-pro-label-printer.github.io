@@ -2,22 +2,22 @@
 layout: home
 hero:
   name: E1000 PRO label printer
-  text: Print labels from a browser or the command line
-  tagline: Web Serial demo, CLI and the protocol notes for the 12 mm E1000 PRO handheld printer.
+  text: Make a label. Print it from your browser or the command line.
+  tagline: A browser based label editor, command line tools, and protocol notes for the 12 mm E1000 PRO handheld printer.
   image:
-    src: /social-preview.png
-    alt: "E1000 PRO label printer: Web Serial, CLI and protocol notes"
+    src: /printing-animation.svg?v=6
+    alt: "E1000 PRO printer feeding out a label"
   actions:
     - theme: brand
-      text: Open the demo
+      text: Open printing app
       link: /demo/
       target: _self
     - theme: alt
       text: Command line
       link: /cli
 features:
-  - title: Web UI
-    details: Live preview of the label, a queue, .txt and .csv import, and share links. Needs Chrome or Edge on a desktop (Web Serial).
+  - title: Printing app
+    details: Compose labels with a live preview, queue, .txt and .csv import, and share links. Printing needs Chrome or Edge on a desktop with Web Serial.
   - title: Command line
     details: Same renderer in Node. ASCII preview works without a printer.
   - title: Protocol notes
@@ -33,8 +33,11 @@ hardware or software.
 ![Web UI preview](/preview.png)
 
 <style>
-/* hero image is the wide 1280x640 banner (docs/social-preview), not a square logo */
+/* Keep the animated printer illustration clear at desktop and mobile sizes. */
 .VPHero .image-container { width: min(560px, 90vw); height: auto; transform: none; }
-.VPHero .image-src { position: static; transform: none; max-width: 100%; max-height: none; border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35); }
+.VPHero .image-src { position: static; transform: none; max-width: 100%; max-height: 50em; border-radius: 12px; margin-top: -6em; margin-bottom: -5em; z-index: 2; }
+.VPHero .actions .action:first-child .VPButton { min-height: 52px; padding: 0 24px; font-size: 16px; font-weight: 650; }
+.VPHero .actions { gap: 14px; }
+.VPFeature { border-radius: 14px; }
 @media (max-width: 959px) { .VPHero .image { margin: 0 0 32px; } }
 </style>
