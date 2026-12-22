@@ -380,6 +380,7 @@ function showQueue() {
   $("queueTitle").textContent = queue.length
     ? `Queue: ${open} pending, ${queue.length - open} printed`
     : "Queue empty: add labels with + Add to queue or Import";
+  $("queueTitle").classList.toggle("empty", !queue.length);
   $("queueWrap").hidden = !queue.length;
   $<HTMLButtonElement>("queueClear").disabled = !queue.length;
   $<HTMLButtonElement>("queueClearPrinted").disabled = open === queue.length;
@@ -433,7 +434,12 @@ function showQueue() {
       cell(q.desc);
       cell((q.raster.heightPx / 8).toFixed(1) + " mm", true);
       cell(fmtBytes(q.job.length), true);
-      cell(q.printedAt ? `printed ${new Date(q.printedAt).toLocaleTimeString()}` : "pending");
+      const pill = document.createElement("span");
+      pill.className = q.printedAt ? "pill done" : "pill";
+      pill.textContent = q.printedAt
+        ? `printed ${new Date(q.printedAt).toLocaleTimeString()}`
+        : "pending";
+      cell(pill);
       cell(act);
       return tr;
     })

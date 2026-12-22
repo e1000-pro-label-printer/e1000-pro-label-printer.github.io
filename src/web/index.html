@@ -13,31 +13,55 @@
       } catch {}
     </script>
     <style>
+      /* Colour tokens: every text colour reaches 4.5:1 and every control border 3:1 (WCAG AA)
+         on --bg, --surface and (except --border) --stage, in both themes. */
       :root {
         color-scheme: light dark;
-        --accent: light-dark(#1f5fd6, #7aa7ff);
-        --line: #8884;
-        --bg: light-dark(#f4f1ea, #1d1c1a);
-        --stage: light-dark(#e3ded3, #2b2a27);
+        --bg: light-dark(#f6f4ef, #161513);
+        --surface: light-dark(#ffffff, #211f1c);
+        --stage: light-dark(#e9e4da, #2b2925);
+        --text: light-dark(#1c1b19, #f2efe9);
+        --muted: light-dark(#5c5852, #b8b2a8);
+        --border: light-dark(#8c877e, #7d776e);
+        --divider: light-dark(#e2ddd3, #34322d); /* decorative only, never the edge of a control */
+        --accent: light-dark(#1a56c4, #8cb4ff);
+        --on-accent: light-dark(#ffffff, #0b1a33);
+        --accent-soft: color-mix(in srgb, var(--accent) 16%, var(--surface));
+        --danger: light-dark(#b3261e, #ff8f85);
+        --warn: light-dark(#7a4f00, #ffc46b);
+        --ok: light-dark(#1e7b3a, #5fd38a);
+        --idle: light-dark(#77726a, #9a948a);
+        --radius: 0.5rem;
+        --shadow: 0 1px 2px #0000000f, 0 4px 12px #0000000d;
         accent-color: var(--accent);
         background: var(--bg);
+        color: var(--text);
         font:
-          16px/1.4 system-ui,
+          16px/1.45 system-ui,
           sans-serif;
+      }
+      @media (prefers-contrast: more) {
+        :root {
+          --border: var(--text);
+          --muted: var(--text);
+        }
+      }
+      [hidden] {
+        display: none !important;
       }
       body {
         max-width: 40rem;
         margin: auto;
         padding: 0 1rem;
         display: grid;
-        gap: 1rem;
+        gap: 1.25rem;
         grid-template-areas: "head" "stage" "controls" "queue" "bar";
       }
       /* wide screens: tape and queue on the left, controls on the right */
       @media (width >= 60rem) {
         body {
-          max-width: 64rem;
-          grid-template-columns: 1fr 22rem;
+          max-width: 72rem;
+          grid-template-columns: 1fr 25rem;
           grid-template-rows: auto auto 1fr auto;
           grid-template-areas: "head head" "stage controls" "queue controls" "queue bar";
           column-gap: 2rem;
@@ -51,78 +75,148 @@
       html.wide body {
         max-width: none;
       }
-      #wide {
-        margin-left: auto;
-        margin-right: 0.5rem;
+      a {
+        color: var(--accent);
+        text-underline-offset: 0.15em;
       }
+      code {
+        font:
+          0.9em ui-monospace,
+          monospace;
+        padding: 0.05rem 0.3rem;
+        border-radius: 0.25rem;
+        background: var(--stage);
+      }
+
       header {
         grid-area: head;
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        justify-content: space-between;
-        padding-top: 1rem;
+        gap: 0.75rem;
+        padding-block: 1.25rem 0.25rem;
+        border-bottom: 1px solid var(--divider);
+        padding-bottom: 1rem;
       }
       h1 {
-        font-size: 1.5rem;
+        flex: 1;
+        font-size: 1.4rem;
+        letter-spacing: -0.01em;
         margin: 0;
       }
       h1 small {
         display: block;
-        font-size: 0.9rem;
+        font-size: 0.875rem;
         font-weight: normal;
-        opacity: 0.7;
+        color: var(--muted);
+        letter-spacing: 0;
       }
+      h2 {
+        font-size: 1.05rem;
+        margin: 0;
+      }
+
+      /* form controls: visible 3:1 edges, at least 2.5rem tall for easy clicking */
       input,
       textarea,
-      button {
+      button,
+      select {
         font: inherit;
         color: inherit;
       }
       button,
+      select,
       textarea,
-      input:is([type="search"], [type="number"], :not([type])) {
-        padding: 0.4rem 0.6rem;
-        border: 1px solid var(--line);
-        border-radius: 0.4rem;
-        background: none;
+      input:is([type="search"], [type="number"], [type="text"], :not([type])) {
+        min-height: 2.5rem;
+        box-sizing: border-box;
+        padding: 0.4rem 0.7rem;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--surface);
+      }
+      button {
+        cursor: pointer;
+        font-weight: 500;
       }
       button:disabled {
-        opacity: 0.5;
+        cursor: not-allowed;
+        opacity: 0.55;
       }
       button:not(:disabled):hover,
       .seg label:hover,
+      .check:hover,
       #fonts label:hover {
-        background: color-mix(in srgb, var(--accent) 10%, transparent);
+        background: var(--accent-soft);
+      }
+      input[type="checkbox"],
+      input[type="radio"] {
+        width: 1.1rem;
+        height: 1.1rem;
+        margin: 0;
       }
       :focus-visible,
       :is(.seg, #fonts) label:has(:focus-visible) {
         outline: 2px solid var(--accent);
         outline-offset: 2px;
       }
+      ::placeholder {
+        color: var(--muted);
+        opacity: 1;
+      }
+      /* checkbox + text, with a click area as big as a button */
+      .check {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        min-height: 2.5rem;
+        padding-inline: 0.4rem;
+        margin-inline: -0.4rem;
+        border-radius: var(--radius);
+        cursor: pointer;
+      }
+      /* number field with its name in front */
+      .field {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+      }
+
+      #wide[aria-pressed="true"] {
+        background: var(--accent-soft);
+        border-color: var(--accent);
+      }
 
       /* connection pill + its menu */
       #conn {
         border-radius: 99rem;
+        padding-inline: 0.9rem;
         anchor-name: --conn;
       }
       #conn::before {
-        content: "● ";
-        color: #888;
+        content: "●";
+        margin-right: 0.45rem;
+        color: var(--idle);
+      }
+      #conn.on {
+        border-color: var(--ok);
       }
       #conn.on::before {
-        color: #2a9d4b;
+        color: var(--ok);
       }
       #connMenu {
         position-anchor: --conn;
         inset: auto;
         top: anchor(bottom);
         right: anchor(right);
+        min-width: 10rem;
         margin: 0.4rem 0 0;
         padding: 0.4rem;
-        border: 1px solid var(--line);
-        border-radius: 0.5rem;
-        background: var(--bg);
-        box-shadow: 0 4px 16px #0003;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--surface);
+        color: var(--text);
+        box-shadow: 0 8px 24px #0003;
       }
       #connMenu:popover-open {
         display: grid;
@@ -133,23 +227,23 @@
       #stage {
         grid-area: stage;
         margin: 0;
-        padding: 1.5rem 0 1rem;
+        padding: 2rem 0 1.25rem;
         border-radius: 0.75rem;
         background: var(--stage);
         display: grid;
         justify-items: center;
-        gap: 0.4rem;
+        gap: 0.5rem;
         overflow: hidden;
       }
       #preview {
         display: block; /* no inline gap: the height ruler matches the tape exactly */
         image-rendering: pixelated;
-        border-inline: 1px dashed #0007; /* cut lines */
+        border-inline: 1px dashed var(--muted); /* cut lines */
         /* faint tape continuing on both sides of the label */
         box-shadow:
           -2rem 0 0 light-dark(#fffa, #fff3),
           2rem 0 0 light-dark(#fffa, #fff3),
-          0 1px 4px #0003;
+          0 2px 6px #0003;
       }
       @media (prefers-reduced-motion: no-preference) {
         #preview.feed {
@@ -165,8 +259,8 @@
       /* mm ruler under the tape; --mm (px per mm) is set in main.ts */
       #ruler {
         height: 0.6rem;
+        color: var(--muted);
         border-top: 1px solid currentColor;
-        opacity: 0.5;
         background:
           repeating-linear-gradient(
               to right,
@@ -191,8 +285,8 @@
         height: 100%;
         width: 0.6rem;
         margin-right: 2.2rem;
+        color: var(--muted);
         border-right: 1px solid currentColor;
-        opacity: 0.5;
         background:
           repeating-linear-gradient(
               to bottom,
@@ -206,64 +300,316 @@
       body:has(#rotate:not(:checked)) #vruler {
         display: none;
       }
+      #dims {
+        font-size: 0.875rem;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+      #testHelp {
+        display: none;
+        font-size: 0.875rem;
+        max-width: 30rem;
+        padding: 0.25rem 1rem 0.75rem;
+        margin-inline: 1rem;
+        border-radius: var(--radius);
+        background: var(--surface);
+      }
+      body:has(#testPattern:checked) #testHelp {
+        display: block;
+      }
+      #error {
+        color: var(--danger);
+        font-weight: 500;
+        padding-inline: 1rem;
+      }
+      #error:not(:empty)::before {
+        content: "⚠ ";
+      }
+
+      /* controls card */
+      #controls {
+        grid-area: controls;
+        display: grid;
+        gap: 1.25rem;
+        align-content: start;
+        padding: 1.25rem;
+        border: 1px solid var(--divider);
+        border-radius: 0.75rem;
+        background: var(--surface);
+        box-shadow: var(--shadow);
+      }
+      #banner,
+      #unsupported {
+        margin: 0;
+        padding: 0.6rem 0.75rem;
+        border: 1px solid var(--warn);
+        border-left-width: 4px;
+        border-radius: var(--radius);
+        font-size: 0.875rem;
+      }
+      #banner {
+        display: flex;
+        gap: 0.75rem;
+        align-items: start;
+      }
+      #banner span {
+        flex: 1;
+      }
+      #banner button {
+        min-height: 2rem;
+        min-width: 2rem;
+        padding: 0;
+        border-color: transparent;
+        font-size: 1.1rem;
+        line-height: 1;
+      }
+      #text {
+        width: 100%;
+        font-size: 1.5rem;
+        line-height: 1.3;
+        resize: none;
+        padding: 0.5rem 0.75rem;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 5.5rem 1fr;
+        gap: 0.9rem 1rem;
+        align-items: center;
+      }
+      .grid > .name {
+        font-size: 0.875rem;
+        font-weight: 600;
+        color: var(--muted);
+      }
+      #fontBtn {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.5rem;
+        text-align: left;
+        font-size: 1.1rem;
+        font-weight: normal;
+        overflow: hidden;
+        white-space: nowrap;
+      }
+      #fontBtn::after {
+        content: "▾";
+        font: 1rem system-ui;
+        color: var(--muted);
+      }
+      /* segmented controls: joined buttons or radio labels */
+      .seg {
+        display: flex;
+        justify-self: start;
+      }
+      .seg > * {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        min-height: 2.5rem;
+        box-sizing: border-box;
+        border: 1px solid var(--border);
+        border-radius: 0;
+        margin-left: -1px;
+        padding: 0.4rem 0.9rem;
+        background: var(--surface);
+        font-weight: 500;
+        cursor: pointer;
+      }
+      .seg > :first-child {
+        border-radius: var(--radius) 0 0 var(--radius);
+        margin-left: 0;
+      }
+      .seg > :last-child {
+        border-radius: 0 var(--radius) var(--radius) 0;
+      }
+      .seg input {
+        position: absolute;
+        opacity: 0;
+      }
+      /* selected: tint, accent edge and bold, so it does not rely on colour alone */
+      .seg > :is([aria-pressed="true"], :has(:checked)) {
+        background: var(--accent-soft);
+        border-color: var(--accent);
+        box-shadow: inset 0 0 0 1px var(--accent);
+        font-weight: 700;
+        position: relative; /* accent border above the neighbours */
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem 1.25rem;
+        align-items: center;
+      }
+      #zoom,
+      #padleft,
+      #copies,
+      #feed,
+      #listen {
+        width: 4.5rem;
+      }
+
+      /* collapsible sections inside the card */
+      details {
+        border-top: 1px solid var(--divider);
+        padding-top: 0.75rem;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+        padding-block: 0.25rem;
+      }
+      summary:hover {
+        color: var(--accent);
+      }
+      details > :not(summary) {
+        margin-top: 0.75rem;
+      }
+      #cliCmd {
+        width: 100%;
+        font:
+          0.85rem/1.5 ui-monospace,
+          monospace;
+        resize: vertical;
+        background: var(--bg);
+      }
+      #cliNote {
+        margin: 0.75rem 0 0;
+        font-size: 0.875rem;
+        color: var(--warn);
+        white-space: pre-line;
+      }
+      #cliNote:empty {
+        display: none;
+      }
+      #cli small,
+      #info,
+      #log {
+        font-size: 0.85rem;
+        color: var(--muted);
+      }
+      #cli small {
+        display: block;
+      }
+      #info,
+      #log {
+        font-family: ui-monospace, monospace;
+      }
+      #log {
+        white-space: pre-wrap;
+        max-height: 15rem;
+        overflow: auto;
+        padding: 0.5rem;
+        border-radius: var(--radius);
+        background: var(--bg);
+      }
+      #log:empty {
+        display: none;
+      }
+
       /* print queue: one row per job, printed before the editor label */
       #queue {
         grid-area: queue;
         display: grid;
-        gap: 0.5rem;
+        gap: 0.75rem;
         align-content: start;
         min-width: 0;
       }
-      #queue .row {
+      #queue > .row {
         justify-content: space-between;
+      }
+      #queueTitle {
+        font-size: 1.05rem;
+      }
+      #queueTitle.empty {
+        font-size: 0.9rem;
+        font-weight: normal;
+        color: var(--muted);
       }
       #queueWrap {
         overflow: auto;
         max-height: 60vh;
-        border: 1px solid var(--line);
-        border-radius: 0.5rem;
-        background: var(--stage);
+        border: 1px solid var(--divider);
+        border-radius: 0.75rem;
+        background: var(--surface);
+        box-shadow: var(--shadow);
       }
       #queueTable {
         width: 100%;
         border-collapse: collapse;
-        font-size: 0.85rem;
+        font-size: 0.875rem;
       }
       #queueTable th,
       #queueTable td {
-        padding: 0.3rem 0.6rem;
+        padding: 0.45rem 0.7rem;
         text-align: left;
-        border-bottom: 1px solid var(--line);
+        border-bottom: 1px solid var(--divider);
+      }
+      #queueTable tbody tr:last-child td {
+        border-bottom: 0;
+      }
+      #queueTable tbody tr:hover {
+        background: color-mix(in srgb, var(--accent) 5%, var(--surface));
       }
       #queueTable thead th {
         position: sticky;
         top: 0;
-        background: var(--stage);
-        border-bottom-color: var(--accent);
+        z-index: 1;
+        background: var(--surface);
+        color: var(--muted);
+        font-size: 0.8rem;
+        font-weight: 600;
+        border-bottom: 2px solid var(--border);
       }
       #queueTable .num {
         text-align: right;
         font-variant-numeric: tabular-nums;
       }
-      #queueTable tr.printed > :not(:last-child) {
-        opacity: 0.55;
+      /* printed rows: muted text (still 4.5:1), faded preview */
+      #queueTable tr.printed {
+        color: var(--muted);
+      }
+      #queueTable tr.printed canvas {
+        opacity: 0.6;
       }
       #queueTable .label {
         display: grid;
         justify-items: start;
-        gap: 0.25rem;
+        gap: 0.3rem;
       }
       #queue .actions {
         display: flex;
-        gap: 0.5rem;
+        gap: 0.4rem;
         justify-content: flex-end;
+      }
+      #queue .actions button {
+        min-height: 2rem;
+        min-width: 2rem;
+        padding: 0.2rem 0.5rem;
+        font-size: 0.85rem;
       }
       .badge {
         padding: 0.1rem 0.5rem;
-        border-radius: 0.4rem;
-        background: color-mix(in srgb, var(--accent) 12%, transparent);
+        border-radius: 0.3rem;
+        background: var(--accent-soft);
+        color: var(--text);
         white-space: pre;
         font-variant-numeric: tabular-nums;
+      }
+      .pill {
+        display: inline-block;
+        padding: 0.05rem 0.55rem;
+        border: 1px solid var(--accent);
+        border-radius: 99rem;
+        color: var(--accent);
+        font-size: 0.8rem;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .pill.done {
+        border-color: var(--border);
+        color: var(--muted);
+        font-weight: 500;
       }
       #queueTable canvas {
         display: block;
@@ -273,183 +619,26 @@
         image-rendering: pixelated;
         box-shadow: 0 1px 4px #0003;
       }
-      #dims {
-        font-size: 0.85rem;
-        opacity: 0.7;
-        font-variant-numeric: tabular-nums;
-      }
-      #testHelp {
-        display: none;
-        font-size: 0.85rem;
-        max-width: 28rem;
-        padding-inline: 1rem;
-      }
-      body:has(#testPattern:checked) #testHelp {
-        display: block;
-      }
-      #error {
-        color: light-dark(#b00020, #ff7a7a);
-        padding-inline: 1rem;
-      }
-
-      /* controls */
-      #controls {
-        grid-area: controls;
-        display: grid;
-        gap: 1rem;
-        align-content: start;
-      }
-      #banner {
-        margin: 0;
-        padding: 0.5rem 0.75rem;
-        border: 1px solid var(--line);
-        border-radius: 0.5rem;
-        font-size: 0.85rem;
-        display: flex;
-        gap: 0.75rem;
-        align-items: start;
-      }
-      #banner[hidden] {
-        display: none;
-      }
-      #banner span {
-        flex: 1;
-      }
-      #banner button {
-        padding: 0 0.4rem;
-      }
-      #cli {
-        display: grid;
-        gap: 0.5rem;
-        border-top: 1px solid var(--line);
-        padding-top: 0.5rem;
-      }
-      #cliCmd {
-        width: 100%;
-        box-sizing: border-box;
-        font:
-          0.85rem ui-monospace,
-          monospace;
-        resize: vertical;
-      }
-      #cliNote {
-        margin: 0;
-        font-size: 0.85rem;
-        color: light-dark(#8a5a00, #ffc46b);
-        white-space: pre-line;
-      }
-      #cliNote:empty {
-        display: none;
-      }
-      #cli small {
-        opacity: 0.75;
-      }
-      #text {
-        width: 100%;
-        box-sizing: border-box;
-        font-size: 1.5rem;
-        line-height: 1.25;
-        resize: none;
-      }
-      .grid {
-        display: grid;
-        grid-template-columns: 6rem 1fr;
-        gap: 0.75rem 1rem;
-        align-items: center;
-      }
-      #fontBtn {
-        display: flex;
-        justify-content: space-between;
-        gap: 0.5rem;
-        text-align: left;
-        font-size: 1.1rem;
-        overflow: hidden;
-        white-space: nowrap;
-      }
-      #fontBtn::after {
-        content: "▾";
-        font: 1rem system-ui;
-        opacity: 0.6;
-      }
-      /* segmented controls: joined buttons or radio labels */
-      .seg {
-        display: flex;
-        justify-self: start;
-      }
-      .seg > * {
-        border: 1px solid var(--line);
-        border-radius: 0;
-        margin-left: -1px;
-        padding: 0.4rem 0.8rem;
-        cursor: pointer;
-      }
-      .seg > :first-child {
-        border-radius: 0.4rem 0 0 0.4rem;
-        margin-left: 0;
-      }
-      .seg > :last-child {
-        border-radius: 0 0.4rem 0.4rem 0;
-      }
-      .seg input {
-        position: absolute;
-        opacity: 0;
-      }
-      .seg > :is([aria-pressed="true"], :has(:checked)),
-      #wide[aria-pressed="true"] {
-        background: color-mix(in srgb, var(--accent) 22%, transparent);
-        border-color: var(--accent);
-        position: relative; /* accent border above the neighbours */
-      }
-      .row {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem 1rem;
-        align-items: center;
-      }
-      #zoom,
-      #padleft,
-      #copies,
-      #listen {
-        width: 4rem;
-      }
-      details {
-        border-top: 1px solid var(--line);
-        padding-top: 0.5rem;
-      }
-      details > :not(summary) {
-        margin-top: 0.75rem;
-      }
-      #info,
-      #log {
-        font:
-          0.85rem ui-monospace,
-          monospace;
-        opacity: 0.75;
-      }
-      #log {
-        white-space: pre-wrap;
-        max-height: 15rem;
-        overflow: auto;
-      }
 
       /* sticky action bar with the one primary button */
       #bar {
         grid-area: bar;
         position: sticky;
         bottom: 0;
+        z-index: 2;
         align-self: end;
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 0.5rem 1rem;
+        gap: 0.5rem 0.75rem;
         padding-block: 0.75rem 1rem;
         background: var(--bg);
-        border-top: 1px solid var(--line);
+        border-top: 1px solid var(--divider);
       }
       #statusLine {
         flex-basis: 100%; /* own line above the buttons, full message readable */
-        font-size: 0.85rem;
-        opacity: 0.75;
+        font-size: 0.875rem;
+        color: var(--muted);
       }
       #statusLine:empty {
         display: none;
@@ -457,42 +646,51 @@
       #add {
         margin-left: auto;
       }
-      #print {
-        min-width: 10rem;
-        padding: 0.6rem 1.2rem;
+      #print,
+      .primary {
         background: var(--accent);
-        color: Canvas;
-        border-color: transparent;
-        font-weight: 600;
+        color: var(--on-accent);
+        border-color: var(--accent);
+        font-weight: 700;
       }
-      #print:not(:disabled):hover {
-        background: color-mix(in srgb, var(--accent) 85%, CanvasText);
+      #print {
+        min-width: 11rem;
+        min-height: 2.75rem;
+        padding: 0.6rem 1.4rem;
+        box-shadow: var(--shadow);
+      }
+      :is(#print, .primary):not(:disabled):hover {
+        background: color-mix(in srgb, var(--accent) 85%, var(--text));
       }
 
-      /* font picker dialog */
-      #fontDialog,
-      #csvDialog {
-        width: min(60rem, 90vw);
-        border: 1px solid var(--line);
+      /* dialogs */
+      dialog {
+        padding: 1.25rem;
+        border: 1px solid var(--border);
         border-radius: 0.75rem;
-        background: var(--bg);
+        background: var(--surface);
+        color: var(--text);
+        box-shadow: 0 16px 48px #0005;
+      }
+      dialog::backdrop {
+        background: #0008;
+      }
+      #fontDialog {
+        width: min(60rem, 90vw);
       }
       #csvDialog {
         width: min(28rem, 90vw);
       }
-      #fontDialog form,
-      #csvDialog form {
+      dialog form {
         display: grid;
-        gap: 0.5rem;
+        gap: 0.9rem;
       }
       #csvDialog select {
-        font: inherit;
-        color: inherit;
-        padding: 0.4rem 0.6rem;
-        border: 1px solid var(--line);
-        border-radius: 0.4rem;
-        background: none;
         min-width: 0;
+      }
+      #csvSummary {
+        color: var(--muted);
+        font-size: 0.875rem;
       }
       #csvFrom,
       #csvTo {
@@ -504,23 +702,24 @@
       #fonts {
         max-height: 65vh;
         overflow: auto;
-        border: 1px solid var(--line);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
       }
       #fonts label {
         display: block;
-        padding: 0.25rem 0.5rem;
-        border-bottom: 1px solid var(--line);
+        padding: 0.35rem 0.75rem;
+        border-bottom: 1px solid var(--divider);
+        cursor: pointer;
         content-visibility: auto;
         contain-intrinsic-size: auto 5rem;
       }
       #fonts label:has(:checked) {
-        background: color-mix(in srgb, var(--accent) 18%, transparent);
-      }
-      #fonts label[hidden] {
-        display: none;
+        background: var(--accent-soft);
+        box-shadow: inset 4px 0 0 var(--accent);
       }
       #fonts small {
         margin-left: 0.4rem;
+        color: var(--muted);
       }
       #fonts .sample {
         display: block;
@@ -570,7 +769,7 @@
           report which digit/step is the last one printed.
         </p>
       </div>
-      <span id="error"></span>
+      <span id="error" aria-live="polite"></span>
     </figure>
 
     <main id="controls">
@@ -594,35 +793,44 @@
 ABC</textarea>
 
       <div class="grid">
-        <span>Font</span>
-        <button id="fontBtn" type="button" aria-haspopup="dialog"></button>
+        <span class="name" id="fontName">Font</span>
+        <button
+          id="fontBtn"
+          type="button"
+          aria-haspopup="dialog"
+          aria-labelledby="fontName fontBtn"
+        ></button>
 
-        <span>Height</span>
+        <span class="name">Height</span>
         <div class="seg" id="sizes" role="group" aria-label="Text height">
-          <button type="button" data-mm="2">S</button>
-          <button type="button" data-mm="4">M</button>
-          <button type="button" data-mm="6">L</button>
-          <button type="button" data-mm="8">XL</button>
+          <button type="button" data-mm="2" title="2 mm">S</button>
+          <button type="button" data-mm="4" title="4 mm">M</button>
+          <button type="button" data-mm="6" title="6 mm">L</button>
+          <button type="button" data-mm="8" title="8 mm">XL</button>
         </div>
 
-        <span>Direction</span>
+        <span class="name">Direction</span>
         <div class="seg" id="dir" role="radiogroup" aria-label="Direction">
           <label><input type="radio" name="dir" checked /> ⟶ Horizontal</label>
           <label><input id="cross" type="radio" name="dir" /> ↓ Vertical</label>
         </div>
 
-        <span>Labels</span>
+        <span class="name">Labels</span>
         <div class="row">
-          <label><input id="perLine" type="checkbox" /> One label per line</label>
-          <label>Copies <input id="copies" type="number" min="1" max="50" value="1" /></label>
-          <label>Gap (mm) <input id="feed" type="number" min="0" step="0.5" value="5" /></label>
+          <label class="check"><input id="perLine" type="checkbox" /> One label per line</label>
+          <label class="field"
+            >Copies <input id="copies" type="number" min="1" max="50" value="1"
+          /></label>
+          <label class="field"
+            >Gap (mm) <input id="feed" type="number" min="0" step="0.5" value="5"
+          /></label>
         </div>
       </div>
 
-      <section id="cli">
+      <details id="cli">
+        <summary>CLI command and share link</summary>
         <div class="row">
-          <strong>CLI command</strong>
-          <button id="cliCopy" type="button">Copy</button>
+          <button id="cliCopy" type="button">Copy command</button>
           <button id="copyLink" type="button" title="Link that opens this page with these settings">
             Copy link
           </button>
@@ -645,29 +853,33 @@ ABC</textarea>
           >
           after <code>npm install</code>.
         </small>
-      </section>
+      </details>
 
       <details>
         <summary>Advanced</summary>
         <div class="row">
-          <label><input id="mirror" type="checkbox" checked /> Mirror preview</label>
-          <label><input id="rotate" type="checkbox" checked /> Rotate 90° CW</label>
-          <label><input id="testPattern" type="checkbox" /> Test pattern (calibration)</label>
+          <label class="check"><input id="mirror" type="checkbox" checked /> Mirror preview</label>
+          <label class="check"><input id="rotate" type="checkbox" checked /> Rotate 90° CW</label>
+          <label class="check"
+            ><input id="testPattern" type="checkbox" /> Test pattern (calibration)</label
+          >
         </div>
         <div class="row">
-          <label
+          <label class="field"
             >Text height (mm) <input id="zoom" type="number" min="1" max="10" value="2"
           /></label>
-          <label
+          <label class="field"
             >padLeft <input id="padleft" type="number" min="0" max="64" placeholder="auto"
           /></label>
         </div>
         <div class="row">
-          <label
+          <label class="field"
             >Tail hex (after raster)
             <input id="tail" type="text" placeholder="e.g. 1b 64 02" spellcheck="false"
           /></label>
-          <label>Listen (s) <input id="listen" type="number" min="0" max="300" value="60" /></label>
+          <label class="field"
+            >Listen (s) <input id="listen" type="number" min="0" max="300" value="60"
+          /></label>
         </div>
         <div id="info"></div>
       </details>
@@ -720,6 +932,7 @@ ABC</textarea>
 
     <dialog id="fontDialog">
       <form method="dialog">
+        <h2>Font</h2>
         <div class="row">
           <input
             id="fontFilter"
@@ -736,20 +949,25 @@ ABC</textarea>
 
     <dialog id="csvDialog">
       <form method="dialog">
+        <h2>Import CSV</h2>
         <div class="grid">
-          <span>Column</span>
+          <span class="name">Column</span>
           <select id="csvCol" aria-label="Column"></select>
-          <span>Header</span>
-          <label><input id="csvHeader" type="checkbox" checked /> First row is header</label>
-          <span title="Row numbers as a spreadsheet shows them">Rows (file row numbers)</span>
+          <span class="name">Header</span>
+          <label class="check"
+            ><input id="csvHeader" type="checkbox" checked /> First row is header</label
+          >
+          <span class="name" title="Row numbers as a spreadsheet shows them"
+            >Rows (file row numbers)</span
+          >
           <div class="row">
-            <label>from <input id="csvFrom" type="number" min="2" /></label>
-            <label>to <input id="csvTo" type="number" min="2" /></label>
+            <label class="field">from <input id="csvFrom" type="number" min="2" /></label>
+            <label class="field">to <input id="csvTo" type="number" min="2" /></label>
           </div>
         </div>
         <output id="csvSummary"></output>
         <div class="row">
-          <button id="csvImport" value="import">Import</button>
+          <button id="csvImport" value="import" class="primary">Import</button>
           <button value="cancel">Cancel</button>
         </div>
       </form>
