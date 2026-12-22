@@ -1,4 +1,4 @@
-<img src="src/docs/public/printer.svg" alt="E1000 PRO label printer" width="160" align="right">
+<img src="src/docs/public/printing-animation.svg" alt="E1000 PRO printer feeding out a label" width="160" align="right">
 
 # E1000 PRO label printer
 
